@@ -1329,6 +1329,17 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
       }
       return;
     }
+    if (e.data.op === 'write') {
+      // fichier fusionné : déjà à la taille d'impression, en millimètres ; 3MF s'il y a des couleurs, sinon STL
+      try {
+        const d = e.data;
+        const bytes = d.col ? write3MF([{ pos: d.pos, idx: d.idx, col: d.col }], 1, d.title) : writeSTL(d.pos, d.idx, d.title);
+        self.postMessage({ type: 'written', bytes, ext: d.col ? '3mf' : 'stl' }, [bytes.buffer]);
+      } catch (err) {
+        self.postMessage({ type: 'error', message: String(err && err.message || err) });
+      }
+      return;
+    }
     if (e.data.op === 'split') {
       // découpe en pièces : chaque pièce est écrite comme un fichier, dans le repère du fichier d'origine
       try {

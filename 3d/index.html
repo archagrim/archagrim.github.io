@@ -384,6 +384,9 @@ h3.sub{margin:18px 0 8px;font-size:11.5px;font-weight:650;color:var(--ink-2);let
 .asmbar .seg:not(.liquid) button[aria-pressed="true"]{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .asmbar label{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:550;color:var(--ink-2);padding:0 4px}
 .asmbar input[type=range]{width:110px}
+.tog.accent{background:var(--accent);color:var(--accent-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 3px 10px color-mix(in srgb,var(--accent) 30%,transparent)}
+.tog.accent:hover:not(:disabled){background:var(--accent-hover);color:var(--accent-ink)}
+.tog.accent:disabled{opacity:.5}
 /* Couleurs */
 .picker{margin:12px 0 6px;display:flex;flex-direction:column;gap:10px}
 .sv{position:relative;height:150px;border-radius:11px;overflow:hidden;cursor:crosshair;touch-action:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
@@ -695,6 +698,7 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
   <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2v8.2M4.6 7l3.4 3.4L11.4 7M2.5 11.5v1.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-wrench" viewBox="0 0 16 16"><path d="M10.3 2.2a3.6 3.6 0 0 0-3.5 4.6L2.4 11.2a1.5 1.5 0 0 0 2.1 2.1l4.4-4.4a3.6 3.6 0 0 0 4.6-3.5l-2.1 2.1-2.1-.5-.5-2.1z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
   <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2.2l6.2 11H1.8z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 6.5v3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="11.4" r=".8" fill="currentColor"/></symbol>
+  <symbol id="i-merge" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="11" height="11" rx="2.5"/><rect x="10" y="10" width="11" height="11" rx="2.5"/><path d="M10 14h4v-4"/></g></symbol>
   <symbol id="i-panel-left" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3.2"/><path d="M9.5 4.5v15"/></g></symbol>
   <symbol id="i-panel-right" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3.2"/><path d="M14.5 4.5v15"/></g></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.3"/></g><circle cx="12" cy="7.9" r="1.1" fill="currentColor"/></symbol>
@@ -797,6 +801,8 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
       <label for="asmExplode">Écarter <input id="asmExplode" type="range" min="0" max="100" step="1" value="0"></label>
       <button class="tog" id="asmSee" type="button" aria-pressed="false">Transparence</button>
       <button class="tog" id="asmReset" type="button">Remettre en place</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button class="tog accent" id="asmMerge" type="button" title="Réunir les pièces assemblées en un seul fichier, pour les imprimer d'un bloc"><svg aria-hidden="true"><use href="#i-merge"/></svg>Fusionner</button>
     </div>
 
     <div class="empty" id="empty">
@@ -3678,6 +3684,77 @@ $('asmExplode').addEventListener('change', () => { if (lineup && asm) frame(curr
 $('asmSee').addEventListener('click', () => { asmSee = !asmSee; $('asmSee').setAttribute('aria-pressed', String(asmSee)); if (lineup && asm) relayout(false); });
 $('asmReset').addEventListener('click', () => { for (const e of lineModels) e.it.asmMove = null; asmExplode = 0; syncLineupButtons(); if (lineup && asm) { relayout(false); frame(currentDir(), 500, easeOut); } });
 
+// Fusionner : les pièces assemblées deviennent un seul fichier, à la taille d'impression, posé au sol.
+// Les maillages sont réunis tels quels ; là où ils se chevauchent, le logiciel de l'imprimante les imprime d'un seul bloc.
+let merging = false;
+function mergeAssembly() {
+  if (!lineup || !asm || merging || lineModels.length < 2) return;
+  if (asmExplode > 0) { asmExplode = 0; $('asmExplode').value = '0'; relayout(false); }
+  lineGroup.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(lineGroup.matrixWorld).invert();
+  const pieces = lineModels.map((e) => {
+    const it = e.it, off = it.orig && it.offset ? it.offset : [0, 0, 0];
+    const M = new THREE.Matrix4().multiplyMatrices(inv, e.mesh.matrixWorld);
+    return { it, M, parts: [{ pos: it.data.pos, idx: it.data.idx, col: it.data.col }, ...it.rods.map(r => rodMeshData(r, off))] };
+  });
+  let nv = 0, ni = 0, anyCol = false;
+  for (const pc of pieces) for (const p of pc.parts) { nv += p.pos.length / 3; ni += p.idx.length; if (p.col && p.col.length === p.pos.length) anyCol = true; }
+  const pos = new Float32Array(nv * 3), idx = new Uint32Array(ni), col = anyCol ? new Uint8Array(nv * 3).fill(255) : null;
+  const boxes = [], v = new THREE.Vector3();
+  let vo = 0, io = 0, minY = Infinity;
+  for (const pc of pieces) {
+    const b = new THREE.Box3();
+    for (const p of pc.parts) {
+      const n = p.pos.length / 3;
+      for (let i = 0; i < n; i++) {
+        v.set(p.pos[i * 3], p.pos[i * 3 + 1], p.pos[i * 3 + 2]).applyMatrix4(pc.M);
+        pos[(vo + i) * 3] = v.x; pos[(vo + i) * 3 + 1] = v.y; pos[(vo + i) * 3 + 2] = v.z;
+        b.expandByPoint(v);
+        if (v.y < minY) minY = v.y;
+      }
+      for (let i = 0; i < p.idx.length; i++) idx[io + i] = p.idx[i] + vo;
+      if (col && p.col && p.col.length === p.pos.length) col.set(p.col, vo * 3);
+      vo += n; io += p.idx.length;
+    }
+    boxes.push(b);
+  }
+  // posé au sol, centré
+  let mnx = Infinity, mxx = -Infinity, mnz = Infinity, mxz = -Infinity;
+  for (const b of boxes) { mnx = Math.min(mnx, b.min.x); mxx = Math.max(mxx, b.max.x); mnz = Math.min(mnz, b.min.z); mxz = Math.max(mxz, b.max.z); }
+  const cx = (mnx + mxx) / 2, cz = (mnz + mxz) / 2;
+  for (let i = 0; i < pos.length; i += 3) { pos[i] -= cx; pos[i + 1] -= minY; pos[i + 2] -= cz; }
+  // une pièce qui ne touche aucune autre serait imprimée à part
+  const loose = pieces.filter((pc, k) => !boxes.some((b, j) => j !== k && b.clone().expandByScalar(0.05).intersectsBox(boxes[k])));
+  const names = pieces.map(pc => baseName(pc.it.name).replace(/ – (partie \d+|goupilles|coupée?)$/, ''));
+  const uniq = [...new Set(names)];
+  let title = uniq.length === 1 ? uniq[0] + ' – fusion' : uniq.length <= 3 ? uniq.join(' + ') : uniq[0] + ' + ' + (uniq.length - 1) + ' pièces';
+  if (title.length > 90) title = title.slice(0, 88).trim() + '…';
+  merging = true;
+  const btn = $('asmMerge');
+  btn.disabled = true;
+  const w = new Worker('./parser.js', { type: 'module' });
+  const done = () => { w.terminate(); merging = false; btn.disabled = false; };
+  w.onmessage = (ev) => {
+    const d = ev.data;
+    if (d.type === 'error') { done(); toast('<strong>La fusion n\'a pas abouti.</strong> ' + esc(d.message)); return; }
+    if (d.type !== 'written') return;
+    done();
+    const file = new File([d.bytes], title + '.' + d.ext, { type: d.ext === 'stl' ? 'model/stl' : 'model/3mf', lastModified: Date.now() });
+    exitLineup();
+    const before = new Set(items);
+    addFiles([file]);
+    const fresh = items.filter(x => !before.has(x));
+    if (fresh[0]) select(fresh[0].id);
+    toast('<strong>' + pieces.length + ' pièces fusionnées.</strong> « ' + esc(title) + ' » s\'ajoute à la liste, à la taille d\'impression, pour imprimer d\'un bloc ; les fichiers d\'origine ne changent pas.'
+      + (loose.length ? ' Attention : « ' + esc(baseName(loose[0].it.name)) + ' » ne touche aucune autre pièce, elle serait imprimée à part.' : ''));
+  };
+  w.onerror = (ev) => { ev.preventDefault(); done(); toast('<strong>La fusion n\'a pas abouti.</strong>'); };
+  const msg = { op: 'write', pos, idx, title };
+  if (col) msg.col = col;
+  w.postMessage(msg, col ? [pos.buffer, idx.buffer, col.buffer] : [pos.buffer, idx.buffer]);
+}
+$('asmMerge').addEventListener('click', mergeAssembly);
+
 // ---------- Découpe en pièces ----------
 // Un plan (les ciseaux) coupe la figurine en deux ; des tenons ou des goupilles permettent de la réassembler.
 // Pendant le réglage, l'aperçu montre les deux pièces un peu écartées, la face de coupe et les tenons.
@@ -4665,7 +4742,7 @@ function updateHint() {
   if (sculpt) parts.push('<span class="badge accent"><i></i>Sculpture</span><span>Clic gauche pour sculpter, Maj + clic gauche pour l\'effet inverse, [ et ] pour la taille. ' + viewHelp + ' Ctrl+Z pour annuler un trait.</span>');
   else if (cutMode && partMode()) parts.push('<span class="badge accent"><i></i>Ciseaux</span><span>Tracez un trait au clic gauche à travers la partie à détacher, en dépassant de chaque côté (Maj pour l\'aligner). Tournez la figurine au clic molette pour bien voir l\'endroit. Face grise : couper aussi là. Tenon : clic pour l\'enlever. Échap pour annuler.</span>');
   else if (cutMode) parts.push('<span class="badge accent"><i></i>Découpe</span><span>Faites glisser la flèche pour déplacer la coupe. Cliquez sur la face de coupe pour ajouter un tenon, sur un tenon pour l\'enlever. Échap pour annuler.</span>');
-  else if (lineup && asm) parts.push('<span class="badge accent"><i></i>Assemblage</span><span>Cliquez une pièce, puis faites-la glisser avec les flèches ou tournez-la. « Écarter » sépare les pièces.</span>');
+  else if (lineup && asm) parts.push('<span class="badge accent"><i></i>Assemblage</span><span>Cliquez une pièce, puis faites-la glisser avec les flèches ou tournez-la. « Écarter » sépare les pièces. « Fusionner » les réunit en un seul fichier, pour les imprimer d\'un bloc.</span>');
   else if (placing === 'face') parts.push('<span class="badge accent"><i></i>Orientation</span><span>Cliquez sur la face qui doit toucher le sol. Échap pour annuler.</span>');
   else if (placing) parts.push('<span class="badge accent"><i></i>Tige</span><span>Cliquez sur la figurine à l\'endroit où placer la tige. Échap pour annuler.</span>');
   else if (measuring) parts.push('<span class="badge accent"><i></i>Mesure</span><span>Cliquez deux points sur le modèle. Échap pour effacer.</span>');
