@@ -331,6 +331,7 @@ dd.warn{color:var(--warn)}
 .field .box span{color:var(--ink-3)}
 /* curseurs : piste fine qui se remplit, bouton de verre (--p posé par le script) */
 .slider{display:grid;grid-template-columns:72px minmax(0,1fr) 56px;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--ink-2)}
+.slider.wide{grid-template-columns:72px minmax(0,1fr) 104px}
 .slider output{text-align:right;font-size:12.5px;font-weight:550;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 input[type=range]:not(.hue){-webkit-appearance:none;appearance:none;width:100%;min-width:0;height:22px;margin:0;background:transparent;cursor:pointer}
 input[type=range]:not(.hue):disabled{opacity:.42;cursor:default}
@@ -406,6 +407,13 @@ h3.sub{margin:18px 0 8px;font-size:11.5px;font-weight:650;color:var(--ink-2);let
 .saved button:hover{transform:scale(1.12)}
 .saved button[aria-pressed="true"]{box-shadow:inset 0 0 0 1px rgba(0,0,0,.15),0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
 .foot.tight{margin-top:0}
+.sup-report{display:grid;gap:6px;margin:4px 0 2px;font-size:12.5px;line-height:1.45;color:var(--ink-2)}
+.sup-report p{margin:0;position:relative;padding-left:15px}
+.sup-report p::before{content:"";position:absolute;left:0;top:.5em;width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.sup-report p.warn::before{background:var(--warn)}
+.sup-report p.bad::before{background:var(--danger)}
+.sup-report p.info::before{background:var(--ink-3)}
+.sup-report strong{color:var(--ink);font-weight:600}
 .size-bubble{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:8px 14px;border-radius:999px;background:rgba(15,16,20,.72);color:#fff;font:600 15px/1 var(--font);
   -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);pointer-events:none;opacity:0;transition:opacity .25s;z-index:5}
 .size-bubble.show{opacity:1}
@@ -1066,6 +1074,45 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
       <p class="foot help" id="rodNote">Cliquez sur la figurine pour placer la tige, puis faites-la glisser avec les flèches. Une tige verticale part du sol ; elle reste visible en transparence dans la figurine.</p>
   </div></div>
 </section>
+<section class="card" id="card-sup" data-card="sup">
+  <div class="card-h"><button class="card-t" type="button" aria-expanded="true" aria-controls="cb-sup"><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg><span>Supports</span><span class="badge-s" id="cs-sup"></span></button><button class="card-i" type="button" aria-pressed="false" aria-label="Aide : Supports" title="Aide"><svg aria-hidden="true"><use href="#i-info"/></svg></button></div>
+  <div class="card-b" id="cb-sup"><div class="card-in">
+      <div class="row-btns"><button class="btn" id="supGo" type="button" disabled>Placer les supports</button><button class="btn plain" id="supShow" type="button" hidden>Masquer</button><button class="btn plain" id="supDel" type="button" hidden>Retirer les supports</button></div>
+      <p class="state muted" id="supBusy" hidden><i class="spin"></i><span>Calcul des supports…</span></p>
+      <div class="sup-report" id="supReport" hidden></div>
+      <div id="supTools" hidden>
+        <h3 class="sub">Pour</h3>
+        <div class="segfull seg3" role="group" aria-label="Type de figurine">
+          <button type="button" data-spre="mini" aria-pressed="false">Miniature</button>
+          <button type="button" data-spre="fig" aria-pressed="true">Figurine</button>
+          <button type="button" data-spre="big" aria-pressed="false">Grande pièce</button>
+        </div>
+        <div class="segfull seg3" role="group" aria-label="Force des supports">
+          <button type="button" data-sforce="light" aria-pressed="false">Légers</button>
+          <button type="button" data-sforce="normal" aria-pressed="true">Normaux</button>
+          <button type="button" data-sforce="strong" aria-pressed="false">Solides</button>
+        </div>
+        <p class="foot tight" id="supPreNote"></p>
+        <h3 class="sub">Inclinaison</h3>
+        <div class="row-btns"><button class="btn" id="supAuto" type="button">Trouver la meilleure</button></div>
+        <label class="slider"><span>Pente</span><input id="supTilt" type="range" min="0" max="60" step="1" value="35"><output id="supTiltOut"></output></label>
+        <label class="slider wide"><span>Vers</span><input id="supAz" type="range" min="0" max="315" step="45" value="0"><output id="supAzOut"></output></label>
+        <label class="slider"><span>Hauteur</span><input id="supLift" type="range" min="2" max="15" step="0.5" value="5"><output id="supLiftOut"></output></label>
+        <h3 class="sub">Retouches</h3>
+        <div class="segfull seg3" role="group" aria-label="Retouche au clic">
+          <button type="button" data-suptool="add" aria-pressed="false">Ajouter</button>
+          <button type="button" data-suptool="del" aria-pressed="false">Retirer</button>
+          <button type="button" data-suptool="protect" aria-pressed="false">Protéger</button>
+        </div>
+        <div id="supProtRow" hidden>
+          <label class="slider"><span>Pinceau</span><input id="supBrush" type="range" min="0" max="100" step="1" value="45"><output id="supBrushOut"></output></label>
+          <div class="row-btns"><button class="btn plain" id="supErase" type="button" aria-pressed="false">Gomme</button><button class="btn plain" id="supProtClear" type="button">Tout effacer</button></div>
+        </div>
+        <p class="foot" id="supToolNote" hidden></p>
+      </div>
+      <p class="foot help" id="supNote">Des supports pensés pour les figurines en résine. Chaque point qui tomberait sinon dans la cuve (bout des doigts, menton, mèches, pointe d'une arme) reçoit une pointe fine, comme les arêtes et les dessous trop couchés ; les premiers millimètres, qui portent tout l'arrachement, ont des supports plus solides. La figurine est penchée pour en mettre moins : « Trouver la meilleure » garde les supports loin du visage (l'avant de la tête) ou de la zone peinte avec « Protéger ». Les supports voisins se rejoignent en branches et les grandes colonnes sont reliées entre elles. « Ajouter » et « Retirer » : cliquez sur la figurine ou sur un support. Un point rouge n'a pas trouvé de chemin jusqu'au plateau. L'export donne alors la figurine penchée avec ses supports et son radeau : ouvrez-la telle quelle dans SatelLite ou CHITUBOX, sans y ajouter d'autres supports.</p>
+  </div></div>
+</section>
 </div>
 <div class="pane" id="pane-peinture" role="tabpanel" aria-labelledby="tab-peinture" hidden>
 <section class="card" id="card-paint" data-card="paint">
@@ -1183,6 +1230,7 @@ import { OrbitControls } from './lib/OrbitControls.js';
 import { TransformControls } from './lib/TransformControls.js';
 import { section, autoConnectors, connectorIsland, extent, islandAt, localPieces, completePicks, toFileCoords } from './cut.js';
 import { Sculptor } from './sculpt.js';
+import { PRESETS, presetFor, supportParams, poseMatrix } from './supports.js';
 
 const MAX_FILES = 60;
 const MAX_LINEUP = 16;                                  // modèles affichés côte à côte
@@ -1308,6 +1356,7 @@ let realSize = true;
 let spinOn = false;
 let painting = false;          // mode peinture : le clic gauche peint, le clic molette tourne la vue, le clic droit la déplace
 let scissorsOn = false;       // découpe aux ciseaux : le clic gauche trace le trait
+let supTool = null;           // retouche des supports : 'add' | 'del' | 'protect', le clic gauche sert à l'outil
 let sculpt = null;            // mode sculpture : { it, S, origGeo, geo, cx, ptr, down, last, invert, t, saving }
 let recording = false;
 let camera = ortho;
@@ -1325,10 +1374,10 @@ function makeControls(cam, prevTarget) {
   setViewButtons(c);
   return c;
 }
-// En peinture, en sculpture et aux ciseaux, le clic gauche est réservé à l'outil et ne bouge jamais la vue :
+// En peinture, en sculpture, aux ciseaux et en retouche des supports, le clic gauche est réservé à l'outil et ne bouge jamais la vue :
 // clic molette pour tourner, clic droit (ou Maj + clic molette) pour déplacer, deux doigts sur écran tactile.
 function setViewButtons(c = controls) {
-  const tool = painting || !!sculpt || scissorsOn;
+  const tool = painting || !!sculpt || scissorsOn || !!supTool;
   c.mouseButtons.LEFT = tool ? -1 : THREE.MOUSE.ROTATE;
   c.mouseButtons.MIDDLE = tool ? THREE.MOUSE.ROTATE : THREE.MOUSE.DOLLY;
   c.mouseButtons.RIGHT = THREE.MOUSE.PAN;
@@ -1788,6 +1837,7 @@ function setPainting(on) {
   const e = paintEntry();
   if (on && (!e || !e.it.data || e.it.editing)) return;
   if (on && sculpt) { toast('Terminez d\'abord la sculpture : <strong>Garder la figurine sculptée</strong> ou <strong>Tout annuler</strong>.'); return; }
+  if (on && supTool) setSupTool(null);
   painting = on;
   $('paintBtn').setAttribute('aria-pressed', String(on));
   $('paintTools').hidden = !on;
@@ -2152,6 +2202,7 @@ function disposeModelMesh(m) {
 
 // Boîte englobante de ce qui sera affiché, à l'échelle et à la place visées (sans les ombres)
 function contentBox() {
+  if (supActive()) return supBox();
   const box = new THREE.Box3();
   if (lineup && asm) {
     for (const e of lineModels) { e.mesh.updateWorldMatrix(true, false); box.union(e.mesh.geometry.boundingBox.clone().applyMatrix4(e.mesh.matrixWorld)); }
@@ -2583,7 +2634,7 @@ function updateMeasure() {
 let down = null;
 renderer.domElement.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: e.timeStamp, b: e.button }; });
 renderer.domElement.addEventListener('pointerup', (e) => {
-  if (painting || sculpt) return;
+  if (painting || sculpt || supTool) return;
   if (!down || down.b !== 0) return;
   if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;   // un clic, pas un glisser
   if (gizmo.dragging || gizmo.axis) return;                              // les flèches d'une tige
@@ -3055,9 +3106,11 @@ for (const [id, key] of [['rotX', 'ax'], ['rotZ', 'az']]) {
     if (!it.edit.rot) it.edit.rot = { q0: [0, 0, 0, 1], ax: 0, az: 0 };
     it.edit.rot[key] = Number($(id).value);
     $(id + 'Out').textContent = fmt(it.edit.rot[key], 1) + '°';
+    supHold = true;
     previewRot(it);
   });
   $(id).addEventListener('change', () => {
+    supHold = false;
     const it = shownItem();
     if (!it || !it.edit.rot) return;
     if (!rotQuat(it)) it.edit.rot = null;
@@ -3387,6 +3440,13 @@ async function exportSTL() {
   const it = shownItem();
   if (!it || !it.data || it.editing) return;
   const s = it.scale, title = baseName(it.name), rods = rodTriangles(it);
+  const sx = supExport(it);
+  if (sx) {
+    // avec les supports : la figurine penchée sur son radeau, prête à imprimer telle quelle (socle à part : second fichier)
+    await saveBlob(stlBlob(sx.fig, 1, title + ' supports'), exportFileName(it, sx.base ? 'figurine' : '') + ' - supports.stl', 'Modèle STL avec supports', 'model/stl', 'stl');
+    if (sx.base) await saveBlob(stlBlob([sx.base], 1, title + ' socle'), exportFileName(it, 'socle') + '.stl', 'Socle STL', 'model/stl', 'stl');
+    return;
+  }
   const sp = splitBase(it);
   if (!sp) {
     saveBlob(stlBlob([{ pos: it.data.pos, idx: it.data.idx }, ...rods], s, title), exportFileName(it) + '.stl', 'Modèle STL', 'model/stl', 'stl');
@@ -3433,9 +3493,13 @@ function export3MF() {
   const it = shownItem();
   if (!it || !it.data || it.editing || it.exporting) return;
   const off = it.orig && it.offset ? it.offset : [0, 0, 0];
-  const sp = splitBase(it);
-  let parts, groups = null, names = null;
-  if (!sp) parts = [{ pos: it.data.pos.slice(), idx: it.data.idx.slice(), col: it.data.col ? it.data.col.slice() : undefined }, ...it.rods.map(r => rodMeshData(r, off))];
+  const sp = splitBase(it), sx = supExport(it);
+  let parts, groups = null, names = null, scale3 = it.scale;
+  if (sx) {
+    // avec les supports, déjà en millimètres : la figurine supportée, et le socle à part s'il y en a un
+    parts = sx.fig.slice(); scale3 = 1;
+    if (sx.base) { groups = [sx.fig.map((m, k) => k), [sx.fig.length]]; names = [baseName(it.name) + ' – supports', 'Socle ' + baseLabel(it.edit.base)]; parts.push(sx.base); }
+  } else if (!sp) parts = [{ pos: it.data.pos.slice(), idx: it.data.idx.slice(), col: it.data.col ? it.data.col.slice() : undefined }, ...it.rods.map(r => rodMeshData(r, off))];
   else {
     // deux objets séparés, côte à côte et posés au sol : la figurine (tenons et tiges compris), puis le socle
     const shift = (pos, dx, dy) => { const p = pos.slice(); for (let i = 0; i < p.length; i += 3) { p[i] += dx; p[i + 1] += dy; } return p; };
@@ -3458,12 +3522,493 @@ function export3MF() {
       else if (e.data.type === 'error') { done(); reject(new Error(e.data.message)); }
     };
     w.onerror = (e) => { e.preventDefault(); done(); reject(new Error('le fichier n\'a pas pu être préparé')); };
-    w.postMessage({ op: 'export3mf', parts, scale: it.scale, title: baseName(it.name), groups, names }, parts.flatMap(p => p.col ? [p.pos.buffer, p.idx.buffer, p.col.buffer] : [p.pos.buffer, p.idx.buffer]));
+    w.postMessage({ op: 'export3mf', parts, scale: scale3, title: baseName(it.name), groups, names }, parts.flatMap(p => p.col ? [p.pos.buffer, p.idx.buffer, p.col.buffer] : [p.pos.buffer, p.idx.buffer]));
   });
   ready.catch(() => {});
-  saveBlob(ready, exportFileName(it) + '.3mf', 'Modèle 3MF', 'model/3mf', '3mf');
+  saveBlob(ready, exportFileName(it) + (sx ? ' - supports' : '') + '.3mf', 'Modèle 3MF', 'model/3mf', '3mf');
 }
 $('mfBtn').addEventListener('click', export3MF);
+
+// ---------- Supports automatiques (impression résine) ----------
+// Calculés en arrière-plan par supports.js, dans le repère d'impression : millimètres, plateau à y = 0.
+// À l'affichage, la figurine est penchée et soulevée comme à l'impression ; supports et radeau sont posés
+// dans la scène. Les retouches (points ajoutés, retirés, zone protégée) sont gardées dans le repère du modèle,
+// pour survivre à un changement d'inclinaison.
+const supMat = new THREE.MeshStandardMaterial({ color: '#8FB4F0', roughness: 0.5, metalness: 0, flatShading: true });
+const supFailMat = new THREE.MeshBasicMaterial({ color: '#FF3B30', depthTest: false, transparent: true, opacity: 0.95 });
+const supOverMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const SUP_KEY = 'atelier3d.sup';
+const supPrefs = (() => { try { return JSON.parse(localStorage.getItem(SUP_KEY)) || {}; } catch (e) { return {}; } })();
+const saveSupPrefs = () => { try { localStorage.setItem(SUP_KEY, JSON.stringify(supPrefs)); } catch (e) { /* stockage indisponible */ } };
+let supErase = false;
+let supView = null;            // { it, res, mesh, fails } : supports affichés
+let supWk = null;              // { w, data, apart, seq, it } : calcul en arrière-plan, gardé pour le modèle affiché
+let supHold = false;           // réglage de l'orientation en cours : la figurine n'est pas penchée
+let supStroke = null, supPtr = null, supClickAt = null;
+const supBrushMM = () => +(0.5 * Math.pow(40, $('supBrush').value / 100)).toFixed(1);    // 0,5 à 20 mm
+const AZ_NAMES = ['Arrière', 'Arrière gauche', 'Gauche', 'Avant gauche', 'Avant', 'Avant droite', 'Droite', 'Arrière droite'];
+const azText = (a) => (a % 45 === 0 ? AZ_NAMES[(a / 45) % 8] : a + '°');
+
+// Le socle imprimé à part ne reçoit pas de supports : il s'imprime à plat, à côté
+function supSource(it) {
+  const D = it.data, b = it.edit.base;
+  if (b && b.apart && D.baseFrom && D.baseTri) return { pos: D.pos.subarray(0, D.baseFrom * 3), idx: D.idx.subarray(0, D.baseTri), V: D.baseFrom, apart: true };
+  return { pos: D.pos, idx: D.idx, V: D.pos.length / 3, apart: false };
+}
+function supState(it) {
+  if (!it.sup) {
+    const preset = presetFor(it.stats.h * it.scale);
+    it.sup = { preset, presetAuto: true, force: supPrefs.force || 'normal', tilt: 35, az: 0, lift: PRESETS[preset].lift, protect: null, adds: [], dels: [], res: null, show: false, busy: false, preview: null, data: it.data, scale: it.scale };
+  }
+  return it.sup;
+}
+const supPrm = (S) => supportParams(S.preset, S.force, S.lift);
+function supCenter(src) {
+  const P = src.pos;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < P.length; i += 3) {
+    const x = P[i], y = P[i + 1], z = P[i + 2];
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+  }
+  return [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
+}
+// Pose d'impression : rotation autour du centre, à l'échelle, le point le plus bas au-dessus du radeau
+function supPose(it, tilt, az, lift) {
+  const S = it.sup, src = supSource(it), c = (S.res && S.res.c) || supCenter(src), s = it.scale, prm = supportParams(S.preset, S.force, lift);
+  const R = poseMatrix(tilt, az), P = src.pos;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < P.length; i += 3) {
+    const y = (R[3] * (P[i] - c[0]) + R[4] * (P[i + 1] - c[1]) + R[5] * (P[i + 2] - c[2])) * s;
+    if (y < lo) lo = y; if (y > hi) hi = y;
+  }
+  const ty = prm.raft + prm.lift - lo;
+  const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(R[0], R[1], R[2], 0, R[3], R[4], R[5], 0, R[6], R[7], R[8], 0, 0, 0, 0, 1));
+  const p = new THREE.Vector3(-c[0] * s, -c[1] * s, -c[2] * s).applyQuaternion(q);
+  p.y += ty;
+  return { q, p, R, c, s, ty, top: hi + ty };
+}
+// Repère d'impression ↔ repère du modèle
+function supToModel(res, p) {
+  const R = poseMatrix(res.tilt, res.az), x = p[0], y = p[1] - res.ty, z = p[2];
+  return [0, 1, 2].map(i => (R[i] * x + R[3 + i] * y + R[6 + i] * z) / res.s + res.c[i]);
+}
+function supToPrint(res, p) {
+  const R = poseMatrix(res.tilt, res.az), x = (p[0] - res.c[0]) * res.s, y = (p[1] - res.c[1]) * res.s, z = (p[2] - res.c[2]) * res.s;
+  return [R[0] * x + R[1] * y + R[2] * z, R[3] * x + R[4] * y + R[5] * z + res.ty, R[6] * x + R[7] * y + R[8] * z];
+}
+// Les supports affichés correspondent-ils encore au modèle ?
+const supFresh = (it) => !!(it && it.sup && it.sup.res && it.sup.res.data === it.data && it.sup.res.s === it.scale);
+const supActive = () => !!(single && !lineup && !painting && !sculpt && !cutMode && !supHold && single.it.sup && single.it.sup.show && (single.it.sup.res || single.it.sup.preview) && single.previewCut == null);
+
+function supWorkerFor(it, src) {
+  if (supWk && supWk.it === it && supWk.data === it.data && supWk.apart === src.apart) return supWk;
+  if (supWk) supWk.w.terminate();
+  const w = new Worker('./supports.js', { type: 'module' });
+  const wk = { w, it, data: it.data, apart: src.apart, seq: 0, pending: 0, on: null };
+  w.onmessage = (e) => { if (wk.on) wk.on(e.data); };
+  w.onerror = (e) => { e.preventDefault(); if (wk.on) wk.on({ type: 'error', seq: wk.pending, message: 'le calcul a échoué' }); };
+  const pos = src.pos.slice(), idx = src.idx.slice();
+  w.postMessage({ op: 'load', seq: 0, pos, idx }, [pos.buffer, idx.buffer]);
+  supWk = wk;
+  return wk;
+}
+function supRun(it, auto = false) {
+  if (!it || !it.data || it.editing) return;
+  const S = supState(it);
+  const src = supSource(it);
+  // modèle changé (orientation, coupe, socle…) : les retouches ne correspondent plus
+  if (S.data !== it.data) {
+    const same = S.data && S.data.pos.length === it.data.pos.length;
+    if (!same && (S.adds.length || S.dels.length || S.protect)) toast('<strong>Retouches des supports effacées</strong> : le modèle a changé.');
+    if (!same) { S.adds = []; S.dels = []; S.protect = null; }
+    S.data = it.data;
+    S.res = null; supClear();
+  }
+  // type de figurine choisi d'après la taille, tant qu'il n'a pas été choisi à la main
+  if (S.presetAuto) { const p = presetFor(it.stats.h * it.scale); if (p !== S.preset) { S.preset = p; S.lift = PRESETS[p].lift; } }
+  const wk = supWorkerFor(it, src);
+  const prm = supPrm(S), c = (S.res && S.res.data === it.data) ? S.res.c : supCenter(src);
+  const seq = ++wk.seq;
+  wk.pending = seq;
+  S.busy = true; S.preview = null;
+  renderSupUI();
+  const prot = S.protect ? S.protect.subarray(0, src.V) : null;
+  wk.on = (m) => {
+    if (m.seq !== wk.pending) return;
+    if (m.type === 'error') { S.busy = false; S.show = false; renderSupUI(); toast('<strong>Supports impossibles.</strong> ' + esc(m.message)); return; }
+    if (m.type !== 'built') return;
+    S.busy = false;
+    const first = !S.res || !S.show;
+    S.tilt = m.tilt; S.az = m.az;
+    S.res = { pos: m.pos, idx: m.idx, sid: m.sid, contacts: m.contacts, fails: m.fails, stats: m.stats, vol: m.vol, ty: m.ty, c, s: it.scale, data: it.data, tilt: m.tilt, az: m.az, lift: S.lift, spacing: prm.spacing };
+    S.scale = it.scale;
+    S.show = true;
+    supRender();
+    renderSupUI();
+    if (first && single && single.it === it) frame(currentDir(), 600, easeOut);
+  };
+  wk.w.postMessage({ op: 'build', seq, prm, auto, tilt: S.tilt, az: S.az, c, s: it.scale, protect: prot, adds: S.adds, dels: S.dels });
+}
+function supBox() {
+  const it = single.it, S = it.sup, v = S.preview || S;
+  const xf = supPose(it, v.tilt, v.az, v.lift);
+  const box = single.mesh.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().compose(xf.p, xf.q, new THREE.Vector3(xf.s, xf.s, xf.s)));
+  if (S.res && !S.preview) {
+    if (!S.res.box) { const b = new THREE.Box3(); b.setFromArray(S.res.pos); S.res.box = b; }
+    box.union(S.res.box);
+  }
+  box.min.y = 0;
+  return box;
+}
+function supDispose() {
+  supClear();
+  supStroke = null;
+  if (supWk) { supWk.w.terminate(); if (supWk.it.sup) supWk.it.sup.busy = false; supWk = null; }
+}
+function supClear() {
+  if (!supView) return;
+  scene.remove(supView.mesh); supView.mesh.geometry.dispose();
+  if (supView.fails) { scene.remove(supView.fails); supView.fails.geometry.dispose(); }
+  supView = null;
+  shadowSig = '';
+}
+function supRender() {
+  const it = single && single.it, S = it && it.sup;
+  if (supView && (!S || supView.res !== S.res)) supClear();
+  if (!S || !S.res || supView) return;
+  const r = S.res, g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(r.pos, 3));
+  g.setIndex(new THREE.BufferAttribute(r.idx, 1));
+  g.computeBoundingBox(); g.computeBoundingSphere();
+  const mesh = new THREE.Mesh(g, supMat);
+  mesh.castShadow = true;
+  scene.add(mesh);
+  let fails = null;
+  const nf = r.fails.length / 3;
+  if (nf) {
+    const rad = Math.max(0.45, r.spacing * 0.3);
+    fails = new THREE.InstancedMesh(new THREE.SphereGeometry(rad, 12, 8), supFailMat, nf);
+    fails.renderOrder = 6;
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < nf; i++) fails.setMatrixAt(i, m.makeTranslation(r.fails[i * 3], r.fails[i * 3 + 1], r.fails[i * 3 + 2]));
+    fails.raycast = () => {};
+    scene.add(fails);
+  }
+  supView = { it, res: r, mesh, fails };
+  shadowSig = '';
+}
+// À chaque image : la figurine penchée (ou remise droite), les supports visibles s'ils vont avec
+function supFrame() {
+  const on = supActive(), it = single && single.it;
+  if (single) {
+    const m = single.mesh, u = m.userData;
+    if (on) {
+      const S = it.sup, v = S.preview || { tilt: S.tilt, az: S.az, lift: S.lift };
+      const key = [v.tilt, v.az, v.lift, it.scale, it.data && it.data.pos.length, S.res && S.res.c].join('|');
+      if (u.supKey !== key) { u.supKey = key; u.supXf = supPose(it, v.tilt, v.az, v.lift); }
+      m.quaternion.copy(u.supXf.q); m.position.copy(u.supXf.p);
+      if (u.contactMesh) u.contactMesh.visible = false;
+      const src = supSource(it);
+      if (src.apart) m.geometry.setDrawRange(0, src.idx.length);
+    } else if (u.supXf) {
+      u.supXf = null; u.supKey = null;
+      m.quaternion.identity(); m.position.set(0, 0, 0);
+      if (u.contactMesh) u.contactMesh.visible = true;
+      m.geometry.setDrawRange(0, Infinity);
+    }
+  }
+  if (supView && (!single || supView.it !== single.it)) supClear();
+  if (on && !supView) supRender();
+  if (supView) {
+    const S = supView.it.sup, vis = on && !S.preview && supView.res === S.res && supFresh(supView.it);
+    if (supView.mesh.visible !== vis) shadowSig = '';
+    supView.mesh.visible = vis;
+    if (supView.fails) supView.fails.visible = vis;
+  }
+  // supports dépassés (échelle, retouche du modèle) : recalculés d'eux-mêmes
+  if (it && it.sup && it.sup.res && it.sup.show && !it.sup.busy && !it.editing && !supFresh(it) && !painting && !sculpt) supRun(it);
+  supOverlayFrame();
+  supBrushFrame();
+}
+
+// ----- Zone protégée : peinte au pinceau, en orange sur la figurine -----
+function supOverlayFrame() {
+  const it = single && single.it, S = it && it.sup;
+  const want = !!(S && S.protect && it.data && S.protect.length === it.data.pos.length / 3 && (supTool === 'protect' || supActive()));
+  const m = single && single.mesh;
+  let ov = m && m.children.find(o => o.userData.supOverlay);
+  if (!want) { if (ov) { m.remove(ov); ov.geometry.dispose(); } return; }
+  if (!ov || ov.userData.mask !== S.protect) {
+    if (ov) { m.remove(ov); ov.geometry.dispose(); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', m.geometry.getAttribute('position'));
+    g.setIndex(m.geometry.getIndex());
+    const col = new Uint8Array(S.protect.length * 4);
+    for (let i = 0; i < S.protect.length; i++) if (S.protect[i]) col.set([255, 158, 10, 150], i * 4);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 4, true));
+    ov = new THREE.Mesh(g, supOverMat);
+    ov.userData.supOverlay = true; ov.userData.mask = S.protect;
+    ov.renderOrder = 2; ov.raycast = () => {};
+    m.add(ov);
+  }
+  ov.geometry.drawRange.count = m.geometry.drawRange.count;
+}
+function supDab(worldPt) {
+  const it = single.it, S = supState(it), m = single.mesh;
+  if (!S.protect || S.protect.length !== it.data.pos.length / 3) S.protect = new Uint8Array(it.data.pos.length / 3);
+  supOverlayFrame();
+  const ov = m.children.find(o => o.userData.supOverlay);
+  const col = ov && ov.geometry.getAttribute('color');
+  m.worldToLocal(tmpLocal.copy(worldPt));
+  const v = supErase ? 0 : 1;
+  let lo = Infinity, hi = -1;
+  forNear(m.geometry, tmpLocal, supBrushMM() / it.scale, (i) => {
+    if (S.protect[i] === v) return;
+    S.protect[i] = v;
+    if (col) col.array.set(v ? [255, 158, 10, 150] : [0, 0, 0, 0], i * 4);
+    if (i < lo) lo = i; if (i > hi) hi = i;
+  });
+  if (col && hi >= 0) { col.addUpdateRange(lo * 4, (hi - lo + 1) * 4); col.needsUpdate = true; }
+  supStroke.changed = supStroke.changed || hi >= 0;
+}
+function supBrushFrame() {
+  if (supTool !== 'protect' || !single) return;
+  let hit = null;
+  if (supPtr) {
+    const p = supPtr; supPtr = null;
+    const h = pick(p.x, p.y);
+    if (h && h.mesh === single.mesh) {
+      hit = h.point;
+      brushRing.visible = true;
+      brushRing.position.copy(h.point);
+      brushRing.scale.setScalar(supBrushMM());
+    } else if (!supStroke) brushRing.visible = false;
+  }
+  if (brushRing.visible) brushRing.quaternion.copy(camera.quaternion);
+  if (supStroke && hit) {
+    const L = supStroke.last.distanceTo(hit), n = Math.min(64, Math.ceil(L / Math.max(supBrushMM() * 0.3, 0.05)));
+    for (let k = 1; k <= n; k++) supDab(brushStep.copy(supStroke.last).lerp(hit, k / n));
+    supStroke.last.copy(hit);
+  }
+}
+
+// ----- Clics de retouche -----
+function supClick(x, y) {
+  const it = single && single.it;
+  if (!it || !it.data) return;
+  const S = supState(it), r = supFresh(it) ? S.res : null;
+  if (supTool === 'add') {
+    const h = pick(x, y);
+    if (!h || h.mesh !== single.mesh) return;
+    const p = single.mesh.worldToLocal(h.point.clone()).toArray();
+    const sp = (r ? r.spacing : supPrm(S).spacing) / it.scale;
+    S.dels = S.dels.filter(q => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) > sp);
+    S.adds.push({ p });
+    supRun(it);
+    return;
+  }
+  if (supTool !== 'del' || !r) return;
+  // le support cliqué, ou le plus proche du point cliqué sur la figurine
+  let sid = -1;
+  if (supView && supView.mesh.visible) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    raycaster.setFromCamera(new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1), camera);
+    const hs = raycaster.intersectObject(supView.mesh, false);
+    if (hs.length) sid = r.sid[hs[0].faceIndex];
+  }
+  let at = null;
+  if (sid >= 0) { for (let i = 0; i < r.contacts.length; i += 5) if (r.contacts[i + 4] === sid) { at = [r.contacts[i], r.contacts[i + 1], r.contacts[i + 2]]; break; } }
+  else {
+    const h = pick(x, y);
+    if (!h || h.mesh !== single.mesh) { if (sid === -1 && raycaster.intersectObject(supView ? supView.mesh : new THREE.Object3D(), false).length) toast('Le radeau suit les supports : retirez les supports eux-mêmes.'); return; }
+    const p = [h.point.x, h.point.y, h.point.z];
+    let bd = r.spacing * 1.2;
+    for (let i = 0; i < r.contacts.length; i += 5) {
+      const d = Math.hypot(r.contacts[i] - p[0], r.contacts[i + 1] - p[1], r.contacts[i + 2] - p[2]);
+      if (d < bd) { bd = d; at = [r.contacts[i], r.contacts[i + 1], r.contacts[i + 2]]; }
+    }
+  }
+  if (!at) return;
+  const pm = supToModel(r, at), sp = r.spacing / it.scale;
+  const before = S.adds.length;
+  S.adds = S.adds.filter(a => Math.hypot(a.p[0] - pm[0], a.p[1] - pm[1], a.p[2] - pm[2]) > sp * 0.6);
+  if (S.adds.length === before) S.dels.push(pm);
+  supRun(it);
+}
+renderer.domElement.addEventListener('pointerdown', (ev) => {
+  if (!supTool || ev.button !== 0 || !single) return;
+  if (supTool === 'protect') {
+    const h = pick(ev.clientX, ev.clientY);
+    if (!h || h.mesh !== single.mesh) return;
+    renderer.domElement.setPointerCapture(ev.pointerId);
+    supStroke = { last: h.point.clone(), changed: false };
+    supDab(h.point);
+    return;
+  }
+  supClickAt = { x: ev.clientX, y: ev.clientY };
+});
+renderer.domElement.addEventListener('pointermove', (ev) => { if (supTool === 'protect') supPtr = { x: ev.clientX, y: ev.clientY }; });
+renderer.domElement.addEventListener('pointerleave', () => { if (supTool === 'protect' && !supStroke) { supPtr = null; brushRing.visible = false; } });
+const supEndStroke = (ev) => {
+  if (supStroke) {
+    const changed = supStroke.changed;
+    supStroke = null;
+    const it = single && single.it;
+    if (changed && it && it.sup && it.sup.res && it.sup.show) supRun(it);
+    renderSupUI();
+    return;
+  }
+  if (supClickAt && ev && ev.type === 'pointerup' && Math.hypot(ev.clientX - supClickAt.x, ev.clientY - supClickAt.y) <= 5) supClick(ev.clientX, ev.clientY);
+  supClickAt = null;
+};
+renderer.domElement.addEventListener('pointerup', supEndStroke);
+renderer.domElement.addEventListener('pointercancel', supEndStroke);
+
+function setSupTool(t) {
+  if (t && (painting || sculpt || cutMode)) { toast('Terminez d\'abord la peinture, la sculpture ou la découpe.'); t = null; }
+  supTool = t;
+  if (t) { setMeasuring(false); setPlacing(null); if (rodSel) { const it = rodSel.it; rodSel = null; refreshRods(it); } gizmo.detach(); }
+  else { brushRing.visible = false; supStroke = null; attachGizmo(); }
+  supBrushLook();
+  if (t && t !== 'protect' && single && single.it.sup && !single.it.sup.show && single.it.sup.res) { single.it.sup.show = true; }
+  stage.classList.toggle('painting', t === 'protect');
+  setViewButtons();
+  renderSupUI(); updateHint();
+}
+
+// ----- Carte -----
+function renderSupUI() {
+  const it = shownItem(), on = !!(it && info && it.data && !lineup);
+  const S = on ? supState(it) : null;
+  const has = !!(S && S.res), busy = !!(S && S.busy);
+  $('supGo').disabled = !on || busy || !!it.editing;
+  $('supGo').textContent = has ? 'Recalculer' : 'Placer les supports';
+  $('supShow').hidden = !has; $('supShow').textContent = S && S.show ? 'Masquer' : 'Afficher';
+  $('supDel').hidden = !has;
+  $('supBusy').hidden = !busy;
+  $('supTools').hidden = !on;
+  $('cs-sup').textContent = has ? pl(S.res.stats.supports, 'support', 'supports') : '';
+  if (!on) { $('supReport').hidden = true; if (supTool) setSupTool(null); return; }
+  for (const b of document.querySelectorAll('[data-spre]')) b.setAttribute('aria-pressed', String(b.dataset.spre === S.preset));
+  for (const b of document.querySelectorAll('[data-sforce]')) b.setAttribute('aria-pressed', String(b.dataset.sforce === S.force));
+  for (const b of document.querySelectorAll('[data-suptool]')) b.setAttribute('aria-pressed', String(b.dataset.suptool === supTool));
+  const prm = supPrm(S), v = S.preview || S;
+  $('supPreNote').textContent = 'Pointes de ' + fmt(prm.tip, 2) + ' mm, espacées de ' + fmt(prm.spacing, 1) + ' mm ; surfaces soutenues sous ' + prm.angle + '°.';
+  $('supTilt').value = String(v.tilt); $('supTiltOut').textContent = v.tilt + '°';
+  $('supAz').value = String(v.az); $('supAzOut').textContent = azText(v.az);
+  $('supLift').value = String(v.lift); $('supLiftOut').textContent = fmt(v.lift, 1) + ' mm';
+  $('supBrushOut').textContent = fmt(supBrushMM(), 1) + ' mm';
+  $('supProtRow').hidden = supTool !== 'protect';
+  $('supErase').setAttribute('aria-pressed', String(supErase));
+  $('supProtClear').disabled = !(S.protect && S.protect.some(x => x));
+  const note = $('supToolNote');
+  note.hidden = !supTool;
+  note.textContent = supTool === 'add' ? 'Cliquez sur la figurine là où il manque un support.'
+    : supTool === 'del' ? 'Cliquez sur un support (ou sur sa pointe) pour l\'enlever.'
+    : supTool === 'protect' ? 'Peignez les zones à garder sans support (visage, détails fins). Elles sont évitées au prochain calcul, et « Trouver la meilleure » en tient compte.' : '';
+  const rep = $('supReport');
+  rep.hidden = !has;
+  if (!has) return;
+  const st = S.res.stats, lines = [];
+  let isl = 0;
+  for (let i = 3; i < S.res.contacts.length; i += 5) if (S.res.contacts[i] === 0) isl++;
+  lines.push(['', '<strong>' + pl(st.supports, 'support', 'supports') + '</strong>' + (isl ? ', dont ' + pl(isl, 'pointe', 'pointes') + ' sous les îlots' : '') + (st.columns < st.plate ? ', ' + pl(st.columns, 'colonne', 'colonnes') + ' grâce aux branches' : '') + '.']);
+  if (st.fails) lines.push(['bad', '<strong>' + pl(st.fails, 'point sans support', 'points sans support') + '</strong>, en rouge : pas de chemin jusqu\'au plateau. Ajoutez un support juste à côté, ou changez l\'inclinaison.']);
+  if (st.protHits) lines.push(['warn', pl(st.protHits, 'support touche', 'supports touchent') + ' la zone protégée : sans eux, ces points tomberaient. Changez l\'inclinaison pour les éviter.']);
+  if (st.onModel) lines.push(['info', pl(st.onModel, 'support posé', 'supports posés') + ' sur la figurine elle-même, faute de passage : une petite marque à poncer.']);
+  const top = supPose(it, S.res.tilt, S.res.az, S.res.lift).top;
+  lines.push(['info', 'Supports et radeau : ' + ml(S.res.vol / 1000) + ' de résine. Hauteur d\'impression : ' + fmt(top, 0) + ' mm.']);
+  rep.innerHTML = lines.map(([c, h]) => '<p' + (c ? ' class="' + c + '"' : '') + '>' + h + '</p>').join('');
+}
+$('supGo').addEventListener('click', () => { const it = shownItem(); if (!it) return; const S = supState(it); supRun(it, !S.res && !S.manual); });
+$('supShow').addEventListener('click', () => { const it = shownItem(); if (!it || !it.sup) return; it.sup.show = !it.sup.show; if (!it.sup.show && supTool) setSupTool(null); renderSupUI(); frame(currentDir(), 450, easeOut); });
+$('supDel').addEventListener('click', () => {
+  const it = shownItem(); if (!it || !it.sup) return;
+  it.sup.res = null; it.sup.show = false; it.sup.adds = []; it.sup.dels = [];
+  supClear(); if (supTool && supTool !== 'protect') setSupTool(null);
+  renderSupUI(); frame(currentDir(), 450, easeOut);
+});
+$('supAuto').addEventListener('click', () => { const it = shownItem(); if (!it) return; supState(it).manual = false; supRun(it, true); });
+for (const b of document.querySelectorAll('[data-spre]')) b.addEventListener('click', () => {
+  const it = shownItem(); if (!it) return;
+  const S = supState(it);
+  if (S.preset === b.dataset.spre) return;
+  S.preset = b.dataset.spre; S.presetAuto = false; S.lift = PRESETS[S.preset].lift;
+  if (S.res) supRun(it); else renderSupUI();
+});
+for (const b of document.querySelectorAll('[data-sforce]')) b.addEventListener('click', () => {
+  const it = shownItem(); if (!it) return;
+  const S = supState(it);
+  if (S.force === b.dataset.sforce) return;
+  S.force = supPrefs.force = b.dataset.sforce; saveSupPrefs();
+  if (S.res) supRun(it); else renderSupUI();
+});
+for (const b of document.querySelectorAll('[data-suptool]')) b.addEventListener('click', () => setSupTool(supTool === b.dataset.suptool ? null : b.dataset.suptool));
+// pente, sens et hauteur : la figurine suit le curseur, les supports sont recalculés au relâchement
+for (const [id, key] of [['supTilt', 'tilt'], ['supAz', 'az'], ['supLift', 'lift']]) {
+  $(id).addEventListener('input', () => {
+    const it = shownItem(); if (!it) return;
+    const S = supState(it);
+    S.preview = S.preview || { tilt: S.tilt, az: S.az, lift: S.lift };
+    S.preview[key] = Number($(id).value);
+    S.show = true;
+    renderSupUI();
+  });
+  $(id).addEventListener('change', () => {
+    const it = shownItem(); if (!it) return;
+    const S = supState(it);
+    if (S.preview) { S.tilt = S.preview.tilt; S.az = S.preview.az; S.lift = S.preview.lift; }
+    S.manual = true;
+    supRun(it);
+  });
+}
+$('supBrush').value = String(supPrefs.brush != null ? supPrefs.brush : 45);
+$('supBrush').addEventListener('input', () => { supPrefs.brush = Number($('supBrush').value); saveSupPrefs(); $('supBrushOut').textContent = fmt(supBrushMM(), 1) + ' mm'; if (brushRing.visible && supTool === 'protect') brushRing.scale.setScalar(supBrushMM()); });
+$('supErase').addEventListener('click', () => { supErase = !supErase; supBrushLook(); renderSupUI(); });
+// le pinceau de protection est orange (gris foncé en gomme) ; il reprend la couleur de peinture ensuite
+function supBrushLook() {
+  if (supTool !== 'protect') { updateBrushLook(); return; }
+  const c = new THREE.Color(supErase ? 0x111111 : 0xFF9F0A);
+  brushRing.material.color.copy(c); brushDot.material.color.copy(c); brushDot.material.opacity = 0.18;
+}
+$('supProtClear').addEventListener('click', () => {
+  const it = shownItem(); if (!it || !it.sup || !it.sup.protect) return;
+  it.sup.protect = null;
+  if (it.sup.res && it.sup.show) supRun(it); else renderSupUI();
+});
+
+// ----- Export avec les supports : la figurine penchée, ses tiges, les supports et le radeau, en millimètres -----
+function supExport(it) {
+  if (!supFresh(it) || !it.sup.show) return null;
+  const r = it.sup.res, src = supSource(it);
+  const R = poseMatrix(r.tilt, r.az), c = r.c, s = r.s;
+  const xf = (pos) => {
+    const o = new Float32Array(pos.length);
+    for (let i = 0; i < pos.length; i += 3) {
+      const x = (pos[i] - c[0]) * s, y = (pos[i + 1] - c[1]) * s, z = (pos[i + 2] - c[2]) * s;
+      o[i] = R[0] * x + R[1] * y + R[2] * z; o[i + 1] = R[3] * x + R[4] * y + R[5] * z + r.ty; o[i + 2] = R[6] * x + R[7] * y + R[8] * z;
+    }
+    return o;
+  };
+  const off = it.orig && it.offset ? it.offset : [0, 0, 0];
+  const fig = [{ pos: xf(src.pos), idx: src.idx.slice(), col: it.data.col ? it.data.col.slice(0, src.V * 3) : undefined }];
+  for (const rd of it.rods) { const m = rodMeshData(rd, off); fig.push({ pos: xf(m.pos), idx: m.idx }); }
+  fig.push({ pos: r.pos.slice(), idx: r.idx.slice() });
+  let base = null;
+  if (src.apart) {
+    const sp = splitBase(it);
+    if (sp) {
+      // le socle à part, à plat et à côté, en millimètres
+      const bp = new Float32Array(sp.base.pos.length);
+      let bx = Infinity, by = Infinity, fx = -Infinity;
+      for (let i = 0; i < bp.length; i += 3) { bp[i] = sp.base.pos[i] * s; bp[i + 1] = sp.base.pos[i + 1] * s; bp[i + 2] = sp.base.pos[i + 2] * s; bx = Math.min(bx, bp[i]); by = Math.min(by, bp[i + 1]); }
+      for (const m of fig) for (let i = 0; i < m.pos.length; i += 3) if (m.pos[i] > fx) fx = m.pos[i];
+      for (let i = 0; i < bp.length; i += 3) { bp[i] += fx - bx + 5; bp[i + 1] -= by; }
+      base = { pos: bp, idx: sp.base.idx.slice(), col: sp.base.col ? sp.base.col.slice() : undefined };
+    }
+  }
+  return { fig, base };
+}
 
 // ---------- Côte à côte ----------
 const labelsEl = $('labels');
@@ -3833,6 +4378,7 @@ function startCut() {
   if (!it || !it.data || lineup || !single || single.it !== it || it.editing) return;
   if (sculpt) { toast('Terminez d\'abord la sculpture : <strong>Garder la figurine sculptée</strong> ou <strong>Tout annuler</strong>.'); return; }
   if (painting) setPainting(false);
+  if (supTool) setSupTool(null);
   if (measuring) setMeasuring(false);
   if (sunOn) setSun(false);
   if (placing) setPlacing(null);
@@ -4459,6 +5005,7 @@ function startSculpt() {
   const it = shownItem();
   if (!it || !it.data || lineup || !single || single.it !== it || it.editing || sculpt) return;
   if (painting) setPainting(false);
+  if (supTool) setSupTool(null);
   if (cutMode) endCut();
   if (measuring) setMeasuring(false);
   if (sunOn) setSun(false);
@@ -4743,6 +5290,8 @@ function updateHint() {
   else if (cutMode && partMode()) parts.push('<span class="badge accent"><i></i>Ciseaux</span><span>Tracez un trait au clic gauche à travers la partie à détacher, en dépassant de chaque côté (Maj pour l\'aligner). Tournez la figurine au clic molette pour bien voir l\'endroit. Face grise : couper aussi là. Tenon : clic pour l\'enlever. Échap pour annuler.</span>');
   else if (cutMode) parts.push('<span class="badge accent"><i></i>Découpe</span><span>Faites glisser la flèche pour déplacer la coupe. Cliquez sur la face de coupe pour ajouter un tenon, sur un tenon pour l\'enlever. Échap pour annuler.</span>');
   else if (lineup && asm) parts.push('<span class="badge accent"><i></i>Assemblage</span><span>Cliquez une pièce, puis faites-la glisser avec les flèches ou tournez-la. « Écarter » sépare les pièces. « Fusionner » les réunit en un seul fichier, pour les imprimer d\'un bloc.</span>');
+  else if (supTool === 'protect') parts.push('<span class="badge accent"><i></i>Zone protégée</span><span>Peignez au clic gauche les zones à garder sans support. ' + viewHelp + ' Échap pour finir.</span>');
+  else if (supTool) parts.push('<span class="badge accent"><i></i>' + (supTool === 'add' ? 'Ajouter un support' : 'Retirer un support') + '</span><span>' + (supTool === 'add' ? 'Cliquez sur la figurine là où il manque un support.' : 'Cliquez sur un support pour l\'enlever.') + ' ' + viewHelp + ' Échap pour finir.</span>');
   else if (placing === 'face') parts.push('<span class="badge accent"><i></i>Orientation</span><span>Cliquez sur la face qui doit toucher le sol. Échap pour annuler.</span>');
   else if (placing) parts.push('<span class="badge accent"><i></i>Tige</span><span>Cliquez sur la figurine à l\'endroit où placer la tige. Échap pour annuler.</span>');
   else if (measuring) parts.push('<span class="badge accent"><i></i>Mesure</span><span>Cliquez deux points sur le modèle. Échap pour effacer.</span>');
@@ -4984,6 +5533,7 @@ function setTitle(name) {
 function disposeSingle() {
   if (cutMode) endCut();
   if (sculpt) endSculpt(true);
+  supDispose();
   if (!single) return;
   tweens.delete('scale');
   disposeModelMesh(single.mesh);
@@ -5043,7 +5593,7 @@ function showModelUI(it) {
   renderCheck(it);
   updateMarks();
   if (rodSel && rodSel.it !== it) rodSel = null;
-  updateCutUI(); updateRotUI(); renderBaseUI(); renderRods(); attachGizmo(); renderEditBusy();
+  updateCutUI(); updateRotUI(); renderBaseUI(); renderRods(); attachGizmo(); renderEditBusy(); renderSupUI();
 }
 
 function showItem(it) {
@@ -5308,6 +5858,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (sculpt && e.key === 'Escape') { if (sculpt.S.strokes) toast('Cliquez <strong>Garder la figurine sculptée</strong> pour la conserver, ou <strong>Tout annuler</strong>.'); else endSculpt(false); return; }
   if (e.key === 'Escape') {
+    if (supTool) { setSupTool(null); return; }
     if (placing) { setPlacing(null); updateRotUI(); return; }
     if (rodSel) { const it = rodSel.it; rodSel = null; refreshRods(it); return; }
     if (measuring && measPts.length) { clearMeasure(); return; }
@@ -6120,6 +6671,7 @@ renderer.setAnimationLoop(() => {
     e.mesh.position.y = -pc * e.mesh.scale.x;
     if (e.mesh.userData.contactMesh) e.mesh.userData.contactMesh.position.y = pc + 0.02;   // l'ombre reste au sol
   }
+  supFrame();
   updateLightRig();
   updateSun();
   paintFrame();
