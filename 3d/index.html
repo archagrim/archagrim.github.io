@@ -329,6 +329,9 @@ dd.warn{color:var(--warn)}
 .field input:focus{outline:none}
 .field .box:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}
 .field .box span{color:var(--ink-3)}
+.field select{height:30px;max-width:62%;border:0;border-radius:var(--r-ctl);background:var(--fill);font:500 12.5px var(--font);color:var(--ink);padding:0 8px}
+.field select:focus{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}
+.ms{margin-top:14px;padding-top:4px;border-top:1px solid var(--sep, rgba(127,127,127,.18))}
 /* curseurs : piste fine qui se remplit, bouton de verre (--p posé par le script) */
 .slider{display:grid;grid-template-columns:72px minmax(0,1fr) 56px;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--ink-2)}
 .slider.wide{grid-template-columns:72px minmax(0,1fr) 104px}
@@ -921,6 +924,29 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
       </div>
       <label class="field" for="scaleInput">Échelle <span class="box"><input id="scaleInput" type="number" min="5" max="400" step="1" value="100" disabled><span>%</span></span></label>
       <div class="keep"><span id="keepInfo"></span><button class="btn plain" id="keepForget" type="button" hidden>Oublier</button><button class="btn" id="keepBtn" type="button" disabled>Garder cette taille</button></div>
+      <div class="ms" id="msBox" hidden>
+        <h3 class="sub">Mettre à l'échelle par une mesure</h3>
+        <p class="foot tight" id="msNow"></p>
+        <label class="field">Mesuré <select id="msRef" aria-label="Ce qui a été mesuré">
+          <option value="eye">Hauteur des yeux</option>
+          <option value="head">Tête, sommet → menton</option>
+          <option value="eyechin">Œil → menton</option>
+          <option value="arm">Avant-bras</option>
+          <option value="hand">Largeur de la main</option>
+          <option value="free">Autre</option>
+        </select></label>
+        <label class="field">Peuple <select id="msRace" aria-label="Peuple">
+          <option value="human">Humain</option><option value="elf">Elfe</option><option value="dwarf">Nain</option>
+          <option value="orc">Orque</option><option value="ogre">Ogre</option><option value="skaven">Skaven</option>
+          <option value="goblin">Gobelin</option><option value="lizard">Homme-lézard</option><option value="beast">Homme-bête</option>
+        </select></label>
+        <label class="field">Rang <select id="msRank" aria-label="Rang">
+          <option value="1">Troupe</option><option value="1.05">Héros (+5 %)</option><option value="1.1">Seigneur (+10 %)</option>
+        </select></label>
+        <label class="field" for="msTarget">Doit mesurer <span class="box"><input id="msTarget" type="number" min="0.5" max="400" step="0.1"><span>mm</span></span></label>
+        <div class="row-btns"><button class="btn" id="msApply" type="button">Appliquer</button></div>
+        <p class="foot help" id="msHelp">Mesurez deux points sur la figurine (outil Mesurer) : les yeux et le dessus du socle, le sommet de la tête et le menton, le coude et le poignet, ou les deux côtés de la main. Choisissez ce que c'est : la taille se règle pour que cette mesure ait la bonne longueur. Les valeurs proposées suivent votre échelle (yeux d'un homme à 36 mm) ; corrigez-les à l'œil si besoin. Debout, la hauteur des yeux suffit ; pour un cavalier, une figurine penchée ou sans tête, prenez l'avant-bras ou la main, et croisez deux mesures si elles ne s'accordent pas.</p>
+      </div>
       <p class="foot help">Choisissez le diamètre de socle voulu : toutes les cotes suivent et, en taille réelle, le modèle change de taille à l'écran. « Garder cette taille » la mémorise : la figurine se rouvrira toujours à cette taille, aussi sur un autre ordinateur si son dossier y est relié à la bibliothèque.</p>
   </div></div>
 </section>
@@ -2624,11 +2650,58 @@ function toScreen(v) {
   const { w, h } = viewSize();
   return [(tmpV.x + 1) / 2 * w, (1 - tmpV.y) / 2 * h];
 }
+// ----- Mettre à l'échelle par une mesure -----
+// Repères pour un humain à l'échelle choisie (yeux à 36 mm du socle), puis rapports par peuple :
+// [hauteur, parties du corps] — un nain est plus petit mais a la tête et les mains d'un homme.
+const MS_KEY = 'atelier3d.mesure';
+const msPrefs = (() => { try { return JSON.parse(localStorage.getItem(MS_KEY)) || {}; } catch (e) { return {}; } })();
+const MS_REF = { eye: 36, head: 6, eyechin: 2.9, arm: 7.5, hand: 4.5 };
+const MS_RACE = { human: [1, 1], elf: [1.05, 1], dwarf: [0.78, 1.05], orc: [1.1, 1.25], ogre: [1.6, 1.6], skaven: [0.87, 0.9], goblin: [0.7, 0.8], lizard: [1.15, 1.15], beast: [1.15, 1.15] };
+let msDist = 0, msFree = null, msOverride = null;
+function msTargetValue() {
+  const ref = $('msRef').value;
+  if (ref === 'free') return msFree;
+  const f = MS_RACE[$('msRace').value] || [1, 1];
+  return +(MS_REF[ref] * (ref === 'eye' ? f[0] : f[1]) * Number($('msRank').value || 1)).toFixed(1);
+}
+function renderMeasScale() {
+  const box = $('msBox');
+  const it = shownItem();
+  const e = measPts.length === 2 && measPts[0].mesh === measPts[1].mesh ? entries().find(x => x.mesh === measPts[0].mesh) : null;
+  const ok = !!(it && e && e.it === it && info);
+  box.hidden = !ok;
+  if (!ok) return;
+  msDist = tmpW[0].distanceTo(tmpW[1]);
+  const t = msOverride != null ? msOverride : msTargetValue();
+  if (document.activeElement !== $('msTarget')) $('msTarget').value = t ? String(t) : '';
+  const want = Number($('msTarget').value);
+  $('msNow').textContent = 'Mesure : ' + fmt(msDist, msDist < 10 ? 2 : 1) + ' mm, à ' + pctText(it.scale) + '.';
+  const ns = want > 0 && msDist > 0 ? it.scale * want / msDist : 0;
+  $('msApply').disabled = !(ns > 0.01) || Math.abs(ns - it.scale) < 1e-4;
+  $('msApply').textContent = ns > 0.01 ? 'Appliquer : ' + pctText(ns) : 'Appliquer';
+}
+for (const [id, key] of [['msRef', 'ref'], ['msRace', 'race'], ['msRank', 'rank']]) {
+  if (msPrefs[key]) $(id).value = msPrefs[key];
+  $(id).addEventListener('change', () => { msPrefs[key] = $(id).value; try { localStorage.setItem(MS_KEY, JSON.stringify(msPrefs)); } catch (e) { /* stockage indisponible */ } msOverride = null; renderMeasScale(); });
+}
+$('msTarget').addEventListener('input', () => {
+  const v = Number($('msTarget').value) || null;
+  if ($('msRef').value === 'free') msFree = v; else msOverride = v;
+  renderMeasScale();
+});
+$('msTarget').addEventListener('blur', renderMeasScale);
+$('msApply').addEventListener('click', () => {
+  const it = shownItem(), want = Number($('msTarget').value);
+  if (!it || !(want > 0) || !(msDist > 0)) return;
+  setScale(it.scale * want / msDist);
+  requestAnimationFrame(() => { updateMeasure(); renderMeasScale(); });
+});
+
 function updateMeasure() {
   const n = measPts.length;
   measPoints.visible = n > 0;
   measLine.visible = n === 2;
-  if (!n) { mlabel.hidden = true; return; }
+  if (!n) { mlabel.hidden = true; renderMeasScale(); return; }
   const arr = measGeo.attributes.position.array;
   measPts.forEach((p, i) => { p.mesh.localToWorld(tmpW[i].copy(p.local)); arr[i * 3] = tmpW[i].x; arr[i * 3 + 1] = tmpW[i].y; arr[i * 3 + 2] = tmpW[i].z; });
   measGeo.setDrawRange(0, n);
@@ -2641,6 +2714,7 @@ function updateMeasure() {
     mlabel.style.transform = `translate(${x}px, ${y - 34}px) translateX(-50%)`;
     mlabel.hidden = false;
   } else mlabel.hidden = true;
+  renderMeasScale();
 }
 let down = null;
 renderer.domElement.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: e.timeStamp, b: e.button }; });
