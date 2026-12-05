@@ -16,7 +16,7 @@
 // sont reliées entre elles par des croisillons.
 
 export const PRESETS = {
-  mini: { name: 'Miniature', tip: 0.22, tipLen: 1.0, shaft: 0.55, spacing: 1.5, lift: 4, raft: 0.8, heavyTip: 0.34, heavyShaft: 0.9, merge: 2.2, low: 2 },
+  mini: { name: 'Miniature', tip: 0.27, tipLen: 1.0, shaft: 0.6, spacing: 1.5, lift: 4, raft: 0.8, heavyTip: 0.4, heavyShaft: 0.95, merge: 2.2, low: 2 },
   fig: { name: 'Figurine', tip: 0.32, tipLen: 1.5, shaft: 0.8, spacing: 2.0, lift: 5, raft: 1.0, heavyTip: 0.5, heavyShaft: 1.3, merge: 3, low: 3 },
   big: { name: 'Grande pièce', tip: 0.42, tipLen: 2.0, shaft: 1.1, spacing: 2.6, lift: 6, raft: 1.3, heavyTip: 0.65, heavyShaft: 1.8, merge: 4, low: 4 },
 };
@@ -25,14 +25,18 @@ export const FORCES = {
   normal: { k: 1, sp: 1, angle: 50 },
   strong: { k: 1.18, sp: 0.85, angle: 57 },
 };
+export const TIP_MIN = 0.25;
+// Un îlot qui reste seul plus haut que cela (environ 5 couches de 50 µm) manquerait vraiment à l'impression
+export const ISLAND_SERIOUS = 0.25;
 export const presetFor = (h) => (h < 45 ? 'mini' : h < 105 ? 'fig' : 'big');
 
 // Réglages complets d'après le type de figurine et la force choisis
 export function supportParams(preset, force, lift) {
   const p = PRESETS[preset] || PRESETS.fig, f = FORCES[force] || FORCES.normal;
   return {
-    tip: p.tip * f.k, tipLen: p.tipLen, shaft: p.shaft * Math.sqrt(f.k), spacing: p.spacing * f.sp,
-    heavyTip: p.heavyTip * f.k, heavyShaft: p.heavyShaft * Math.sqrt(f.k),
+    // jamais sous 0,25 mm : plus fine, la pointe casse pendant l'impression (c'est aussi le minimum d'Elegoo)
+    tip: Math.max(TIP_MIN, p.tip * f.k), tipLen: p.tipLen, shaft: p.shaft * Math.sqrt(f.k), spacing: p.spacing * f.sp,
+    heavyTip: Math.max(0.35, p.heavyTip * f.k), heavyShaft: p.heavyShaft * Math.sqrt(f.k),
     angle: f.angle, lift: lift > 0 ? lift : p.lift, raft: p.raft, merge: p.merge, low: p.low,
   };
 }
@@ -154,7 +158,21 @@ function prepare(pos, idx) {
   }
   const E = new Grow(Int32Array);
   for (let h = 0; h < cap; h++) if (ka[h] >= 0 && f2[h] >= 0) { E.push(ka[h]); E.push(kb[h]); E.push(f1[h]); E.push(f2[h]); }
-  return { pos, idx, T, V: pos.length / 3, map, rep, W, widx, tn, area, total, vn, start, nb, edges: E.view.slice() };
+  // morceaux séparés du maillage (une figurine est souvent faite de pièces qui se chevauchent sans être soudées)
+  const comp = new Int32Array(W).fill(-1), stack = new Uint32Array(W);
+  let ncomp = 0;
+  for (let w0 = 0; w0 < W; w0++) {
+    if (comp[w0] >= 0) continue;
+    let sp = 0; stack[sp++] = w0; comp[w0] = ncomp;
+    while (sp) {
+      const w = stack[--sp];
+      for (let j = start[w]; j < start[w + 1]; j++) { const u = nb[j]; if (comp[u] < 0) { comp[u] = ncomp; stack[sp++] = u; } }
+    }
+    ncomp++;
+  }
+  const compT = new Int32Array(T);
+  for (let t = 0; t < T; t++) compT[t] = comp[widx[t * 3]];
+  return { pos, idx, T, V: pos.length / 3, map, rep, W, widx, tn, area, total, vn, start, nb, edges: E.view.slice(), comp, compT, ncomp };
 }
 
 // ---------- Grille de triangles pour lancer des rayons ----------
@@ -195,10 +213,11 @@ class TriGrid {
     }
     this.start = start; this.list = list;
     this.stamp = new Uint32Array(T); this.ray = 0;
+    this.compT = null; this.skipC = -1;      // pour ignorer un morceau du modèle (le sien) le temps d'un rayon
   }
   // Premier triangle touché par le rayon o + t·d (d unitaire), pour tmin < t < tmax ; null sinon
   hit(o, d, tmax, tmin = 1e-4) {
-    const { P, idx, x0, y0, z0, cell, nx, ny, nz, start, list, stamp } = this;
+    const { P, idx, x0, y0, z0, cell, nx, ny, nz, start, list, stamp, compT, skipC } = this;
     // entrée dans la boîte de la grille
     let t0 = tmin, t1 = tmax;
     const lo = [x0, y0, z0], hi = [this.x1, this.y1, this.z1];
@@ -230,6 +249,7 @@ class TriGrid {
         const t = list[k];
         if (stamp[t] === id) continue;
         stamp[t] = id;
+        if (skipC >= 0 && compT[t] === skipC) continue;
         const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, cc = idx[t * 3 + 2] * 3;
         const e1x = P[b] - P[a], e1y = P[b + 1] - P[a + 1], e1z = P[b + 2] - P[a + 2];
         const e2x = P[cc] - P[a], e2y = P[cc + 1] - P[a + 1], e2z = P[cc + 2] - P[a + 2];
@@ -285,7 +305,7 @@ export function bestPose(M, protect, prm) {
   const w = triWeights(M, protect), { T, tn, area, total } = M;
   const cosA = Math.cos(prm.angle * Math.PI / 180);
   let best = null;
-  for (const tilt of [25, 30, 35, 40, 45, 50]) {
+  for (const tilt of [20, 25, 30, 35, 40, 45, 50, 55]) {
     for (let az = 0; az < 360; az += 45) {
       const R = poseMatrix(tilt, az), r0 = R[3], r1 = R[4], r2 = R[5];
       let cost = 0;
@@ -484,6 +504,36 @@ function makeSupports(M, X, prm, protect, adds, dels) {
   }
   const minima = islandMinima(M, Yw);
   const pMin = 0.08;
+  // Le point le plus bas d'un morceau séparé : il ne vit seul que jusqu'à ce qu'il entre dans la matière
+  // d'un autre morceau. On cherche cette hauteur parmi ses sommets les plus bas (rayon vers le haut et vers le bas :
+  // tous deux sortent de la matière d'un autre morceau).
+  const solo = minima.filter(m => m.pers === Infinity);
+  if (M.ncomp > 1 && solo.length) {
+    const want = new Map();
+    for (const m of solo) want.set(M.comp[m.w], { m, y0: Yw[m.w], vs: [] });
+    for (let w = 0; w < W; w++) {
+      const e = want.get(M.comp[w]);
+      if (e && Yw[w] <= e.y0 + 1.5) e.vs.push(w);
+    }
+    const UP = [0, 1, 0];
+    const inOther = (q, c) => {
+      grid.skipC = c;
+      try {
+        const h1 = grid.hit(q, UP, 1e4, 0);
+        if (!h1 || X.tn[h1.tri * 3 + 1] <= 0) return false;
+        const h2 = grid.hit(q, DOWNV, 1e4, 0);
+        return !!h2 && X.tn[h2.tri * 3 + 1] < 0;
+      } finally { grid.skipC = -1; }
+    };
+    for (const [c, e] of want) {
+      e.vs.sort((a, b) => Yw[a] - Yw[b]);
+      const stepK = Math.max(1, Math.floor(e.vs.length / 240));
+      for (let i = 0; i < e.vs.length; i += stepK) {
+        const w = e.vs[i];
+        if (inOther(Pw(w), c)) { e.m.pers = Yw[w] - e.y0; break; }
+      }
+    }
+  }
   minima.sort((a, b) => b.pers - a.pers || Yw[a.w] - Yw[b.w]);
   let islands = 0, protHits = 0;
   for (const m of minima) {
@@ -579,71 +629,111 @@ function makeSupports(M, X, prm, protect, adds, dels) {
     }
     return true;
   };
-  const dirsFor = (n) => {
+  // wide : 0 = directions habituelles ; 1 = seulement celles qu'on n'a pas encore essayées ; 2 = toutes
+  const dirsFor = (n, wide = 0) => {
     // direction idéale de la pointe : à mi-chemin entre la normale et la verticale, à 50° au plus de la verticale
     let d0 = unit(add(n, DOWNV));
     const maxA = 50 * Math.PI / 180;
     const ang = Math.acos(Math.max(-1, Math.min(1, -d0[1])));
     if (ang > maxA) { const h = unit([d0[0], 0, d0[2]]); d0 = [h[0] * Math.sin(maxA), -Math.cos(maxA), h[2] * Math.sin(maxA)]; }
-    const out = [d0];
+    const out = wide === 1 ? [] : [d0];
     const h0 = Math.atan2(d0[2], d0[0]);
-    for (const a of [0, 20, 35, 50]) for (let k = 0; k < 8; k++) {
-      const az = h0 + k * Math.PI / 4, ra = a * Math.PI / 180;
+    // en second passage, on cherche aussi des pointes plus couchées et entre les directions déjà essayées
+    const angles = wide ? [0, 20, 35, 50, 65] : [0, 20, 35, 50], nAz = wide ? 12 : 8;
+    for (const a of angles) for (let k = 0; k < nAz; k++) {
+      if (wide === 1 && a < 60 && (a === 0 || (k * 30) % 45 === 0)) { if (a === 0) break; continue; }
+      const az = h0 + k * Math.PI * 2 / nAz, ra = a * Math.PI / 180;
       const d = [Math.cos(az) * Math.sin(ra), -Math.cos(ra), Math.sin(az) * Math.sin(ra)];
       if (dot(d, n) > 0.15) out.push(d);
       if (a === 0) break;
     }
     return out.sort((a, b) => dot(b, d0) - dot(a, d0));
   };
-  const plate = [], onModel = [], fails = [];
-  const geo = buildMesh();
-  let sidN = 0;
-  for (const c of kept) {
-    const heavy = c.p[1] < lowY;
-    const tipR = (heavy ? prm.heavyTip : prm.tip) / 2, shaftR = (heavy ? prm.heavyShaft : prm.shaft) / 2;
-    const tipL = prm.tipLen * (heavy ? 1.2 : 1);
-    let done = false;
+  // la pointe elle-même ne doit rien traverser
+  const tipClear = (c, d, L, T0, shaftR) => segClear(add(c.p, mulS(d, 0.05)), add(T0, mulS(d, clear)), 0) && segClear(add(c.p, mulS(d, L * 0.5)), T0, shaftR * 0.7 + 0.1);
+  // Chemin direct jusqu'au radeau : droit, ou un coude en biais pour sortir de sous la figurine.
+  // Renvoie aussi la meilleure pose possible sur une face de la figurine tournée vers le haut, pour plus tard.
+  const route = (c, s, wide) => {
     let fallback = null;
-    for (const d of dirsFor(c.n)) {
-      for (const L of [tipL, tipL * 1.8, tipL * 3]) {
+    const dirs = dirsFor(c.n, wide);
+    for (let di = 0; di < dirs.length; di++) {
+      const d = dirs[di];
+      for (const L of [s.tipL, s.tipL * 1.8, s.tipL * 3]) {
         const T0 = add(c.p, mulS(d, L));
         if (T0[1] < raftTop + 0.5) continue;
-        if (!segClear(add(c.p, mulS(d, 0.05)), add(T0, mulS(d, clear)), 0)) continue;
-        if (!segClear(add(c.p, mulS(d, L * 0.5)), T0, shaftR * 0.7 + 0.1)) continue;
-        const bottom = [T0[0], raftTop, T0[2]];
-        if (segClear(T0, bottom, shaftR + clear)) {
-          plate.push({ c, d, T: T0, tipR, shaftR, heavy, sid: sidN });
-          done = true; break;
-        }
-        // colonne bouchée : un coude en biais pour sortir de sous la figurine, puis droit au radeau
+        if (!tipClear(c, d, L, T0, s.shaftR)) continue;
+        if (segClear(T0, [T0[0], raftTop, T0[2]], s.shaftR + clear)) return { d, T: T0 };
         const h0 = Math.atan2(c.n[2], c.n[0]);
         for (const [k, slope] of [[1.5, BRANCH], [3, BRANCH], [5, BRANCH], [8, BRANCH], [2, STEEP], [4, STEEP], [7, STEEP]]) {
-          for (let j = 0; j < 8 && !done; j++) {
+          for (let j = 0; j < 8; j++) {
             const a = h0 + (j % 2 ? -1 : 1) * Math.ceil(j / 2) * Math.PI / 4;
             const Q = [T0[0] + Math.cos(a) * k, T0[1] - k / Math.tan(slope), T0[2] + Math.sin(a) * k];
             if (Q[1] < raftTop + 2) continue;
-            if (!segClear(T0, Q, shaftR + clear * 0.6) || !segClear(Q, [Q[0], raftTop, Q[2]], shaftR + clear)) continue;
-            plate.push({ c, d, T: T0, Q, tipR, shaftR, heavy, sid: sidN });
-            done = true;
+            if (!segClear(T0, Q, s.shaftR + clear * 0.6) || !segClear(Q, [Q[0], raftTop, Q[2]], s.shaftR + clear)) continue;
+            return { d, T: T0, Q };
           }
-          if (done) break;
         }
-        if (done) break;
         // à défaut : se poser sur une face de la figurine tournée vers le haut, hors zone protégée
         const h = grid.hit(T0, DOWNV, T0[1] - raftTop);
         if (h) {
           const t = h.tri, up = X.tn[t * 3 + 1], H = add(T0, mulS(DOWNV, h.t));
-          if (up > 0.2 && !protTri(t) && T0[1] - H[1] > tipL * 0.8 && (!fallback || up > fallback.up)) fallback = { d, T: T0, H, up, nU: [X.tn[t * 3], up, X.tn[t * 3 + 2]] };
+          if (up > 0.2 && !protTri(t) && T0[1] - H[1] > s.tipL * 0.8 && (!fallback || up > fallback.up)) fallback = { d, T: T0, H, up, nU: [X.tn[t * 3], up, X.tn[t * 3 + 2]] };
         }
       }
-      if (done) break;
     }
-    if (!done && fallback) {
-      onModel.push({ c, d: fallback.d, T: fallback.T, H: fallback.H, nU: fallback.nU, tipR, shaftR: shaftR * 0.85, sid: sidN });
-      done = true;
+    return { fallback };
+  };
+  // Rattacher la pointe en biais à une colonne voisine déjà construite, comme une branche d'arbre
+  const branch = (c, s, cols) => {
+    for (const d of dirsFor(c.n, 2)) {
+      for (const L of [s.tipL, s.tipL * 1.8]) {
+        const T0 = add(c.p, mulS(d, L));
+        if (T0[1] < raftTop + 2) continue;
+        if (!tipClear(c, d, L, T0, s.shaftR)) continue;
+        const near = [];
+        for (const col of cols) {
+          const dxz = Math.hypot(col.top[0] - T0[0], col.top[2] - T0[2]);
+          if (dxz <= 10) near.push([dxz, col]);
+        }
+        near.sort((a, b) => a[0] - b[0]);
+        for (let i = 0; i < near.length && i < 12; i++) {
+          const [dxz, col] = near[i];
+          for (const slope of [BRANCH, STEEP]) {
+            const J = [col.top[0], Math.min(T0[1] - dxz / Math.tan(slope), col.top[1]), col.top[2]];
+            if (J[1] < raftTop + 1.5) continue;
+            if (!segClear(T0, J, s.shaftR + clear * 0.6)) continue;
+            return { d, T: T0, J, col };
+          }
+        }
+      }
     }
-    if (done) sidN++;
-    else fails.push(c.p);
+    return null;
+  };
+  // Îlot coincé tout près d'une autre partie de la figurine (doigt au-dessus de la cuisse, menton sur le torse) :
+  // pas la place pour une pointe et une colonne, mais un petit pont jusqu'à la partie du dessous suffit à le tenir.
+  const bridge = (c, s) => {
+    for (const d of [DOWNV, ...dirsFor(c.n, 2)]) {
+      if (dot(d, c.n) < 0.15 && d !== DOWNV) continue;
+      const o = add(c.p, mulS(d, 0.05)), h = grid.hit(o, d, 3);
+      if (!h || h.t < 0.1) continue;
+      const t = h.tri, nU = [X.tn[t * 3], X.tn[t * 3 + 1], X.tn[t * 3 + 2]];
+      if (-dot(nU, d) < 0.3 || nU[1] < -0.2 || protTri(t)) continue;
+      return { d, H: add(o, mulS(d, h.t)), nU };
+    }
+    return null;
+  };
+  // Un point resté sans support est-il grave ? Un îlot qui commence vraiment dans le vide, oui : le morceau
+  // manquerait. Un surplomb (ou un tout petit creux) déjà tenu par ses bords donne au pire une surface granuleuse.
+  const serious = (c) => c.kind === 3 || (c.kind === 0 && !(c.pers < ISLAND_SERIOUS));
+  const plate = [], onModel = [], fails = [], pending = [];
+  const geo = buildMesh();
+  let sidN = 0;
+  for (const c of kept) {
+    const heavy = c.p[1] < lowY;
+    const s = { tipR: (heavy ? prm.heavyTip : prm.tip) / 2, shaftR: (heavy ? prm.heavyShaft : prm.shaft) / 2, tipL: prm.tipLen * (heavy ? 1.2 : 1), heavy };
+    const r = route(c, s, 0);
+    if (r.T) plate.push({ c, d: r.d, T: r.T, Q: r.Q, tipR: s.tipR, shaftR: s.shaftR, heavy, sid: sidN++ });
+    else pending.push({ c, s, fallback: r.fallback });
   }
   const contacts = [];
   // segment entre deux boules : raccourci aux deux bouts pour que deux anneaux ne tombent jamais l'un sur l'autre
@@ -654,19 +744,13 @@ function makeSupports(M, X, prm, protect, adds, dels) {
     geo.cone(add(A, mulS(u, k)), sub(B, mulS(u, k)), r, r, sid);
   };
   const tipOf = (s) => {
-    const pen = Math.min(0.25, Math.max(0.1, s.tipR * 1.2));
+    // la pointe entre un peu dans la figurine (0,15 à 0,3 mm) pour bien s'y accrocher
+    const pen = Math.min(0.3, Math.max(0.15, s.tipR * 1.6));
     const A = add(s.c.p, mulS(s.d, -pen));
     geo.cone(A, s.T, s.tipR, s.shaftR, s.sid);
     geo.ball(s.T, s.shaftR * 1.05, s.sid);
     contacts.push(s.c.p[0], s.c.p[1], s.c.p[2], s.c.kind, s.sid);
   };
-  for (const s of onModel) {
-    tipOf(s);
-    const foot = [s.H[0], s.H[1] + Math.min(prm.tipLen, (s.T[1] - s.H[1]) * 0.4), s.H[2]];
-    link(s.T, foot, s.shaftR, s.sid);
-    geo.ball(foot, s.shaftR * 1.05, s.sid);
-    geo.cone(foot, add(s.H, mulS(s.nU, -0.15)), s.shaftR, s.tipR, s.sid);
-  }
 
   // 4. branches : deux colonnes voisines se rejoignent plus bas en une seule, deux fois de suite
   let cols = plate.map(s => ({ top: s.Q || s.T, r: s.shaftR, sid: s.sid, src: s }));
@@ -699,6 +783,56 @@ function makeSupports(M, X, prm, protect, adds, dels) {
       next.push({ top: J, r, sid: a.sid });
     }
     cols = cols.filter((c, i) => !used[i]).concat(next);
+  }
+  // 4 bis. points restés sans chemin : on cherche plus large, puis une branche vers une colonne voisine,
+  // puis une pose sur la figurine. Ce qui reste est signalé, en distinguant les vrais îlots des simples surplombs.
+  let late = 0, branched = 0, bridges = 0, failsSerious = 0;
+  pending.sort((a, b) => (serious(b.c) - serious(a.c)) || a.c.p[1] - b.c.p[1]);
+  for (const q of pending) {
+    const c = q.c, s = q.s;
+    const r = route(c, s, 1);
+    if (r.T) {
+      const e = { c, d: r.d, T: r.T, Q: r.Q, tipR: s.tipR, shaftR: s.shaftR, sid: sidN++ };
+      tipOf(e);
+      if (e.Q) { link(e.T, e.Q, e.shaftR, e.sid); geo.ball(e.Q, e.shaftR * 1.05, e.sid); }
+      cols.push({ top: e.Q || e.T, r: e.shaftR, sid: e.sid });
+      late++;
+      continue;
+    }
+    const b = branch(c, s, cols);
+    if (b) {
+      const e = { c, d: b.d, T: b.T, tipR: s.tipR, shaftR: Math.min(s.shaftR, b.col.r), sid: sidN++ };
+      tipOf(e);
+      link(e.T, b.J, e.shaftR, e.sid);
+      geo.ball(b.J, Math.max(e.shaftR, b.col.r) * 1.1, e.sid);
+      branched++;
+      continue;
+    }
+    const fb = r.fallback && (!q.fallback || r.fallback.up > q.fallback.up) ? r.fallback : q.fallback;
+    if (fb) {
+      const e = { c, d: fb.d, T: fb.T, H: fb.H, nU: fb.nU, tipR: s.tipR, shaftR: s.shaftR * 0.85, sid: sidN++ };
+      tipOf(e);
+      const foot = [e.H[0], e.H[1] + Math.min(prm.tipLen, (e.T[1] - e.H[1]) * 0.4), e.H[2]];
+      link(e.T, foot, e.shaftR, e.sid);
+      geo.ball(foot, e.shaftR * 1.05, e.sid);
+      geo.cone(foot, add(e.H, mulS(e.nU, -0.15)), e.shaftR, e.tipR, e.sid);
+      onModel.push(e);
+      continue;
+    }
+    const grave = serious(c);
+    const br = grave && bridge(c, s);
+    if (br) {
+      const sid = sidN++, pen = Math.min(0.3, Math.max(0.15, s.tipR * 1.6)), g = dist(c.p, br.H);
+      const A = add(c.p, mulS(br.d, -pen)), B = add(br.H, mulS(br.d, Math.min(0.15, pen))), mid = add(c.p, mulS(br.d, g / 2));
+      const rm = Math.min(s.shaftR, s.tipR * 1.6);
+      // les deux moitiés se chevauchent un peu : jamais deux anneaux au même endroit
+      geo.cone(A, add(mid, mulS(br.d, 0.06)), s.tipR, rm, sid); geo.cone(sub(mid, mulS(br.d, 0.06)), B, rm, s.tipR, sid);
+      contacts.push(c.p[0], c.p[1], c.p[2], c.kind, sid);
+      bridges++;
+      continue;
+    }
+    if (grave) failsSerious++;
+    fails.push(c.p[0], c.p[1], c.p[2], grave ? 1 : 0);
   }
   // 5. colonnes jusqu'au radeau, avec un pied élargi
   const feet = [];
@@ -745,8 +879,11 @@ function makeSupports(M, X, prm, protect, adds, dels) {
   for (let i = 0; i < over.length; i += 3) if (!placed.near(over[i].p, sp * 1.6)) lonely++;
   const out = geo.out();
   return {
-    ...out, contacts: new Float32Array(contacts), fails: new Float32Array(fails.flat()),
-    stats: { supports: sidN, plate: plate.length, onModel: onModel.length, fails: fails.length, islands, protHits, columns: cols.length, braces, lonely: Math.round(lonely * 3 / Math.max(1, over.length) * 100), overArea },
+    ...out, contacts: new Float32Array(contacts), fails: new Float32Array(fails),
+    stats: {
+      supports: sidN, plate: plate.length + late, onModel: onModel.length, branched, bridges, fails: fails.length / 4, failsSerious, failsMinor: fails.length / 4 - failsSerious,
+      islands, protHits, columns: cols.length, braces, lonely: Math.round(lonely * 3 / Math.max(1, over.length) * 100), overArea,
+    },
   };
 }
 
@@ -769,7 +906,9 @@ function printFrame(M, R, c, s, prm) {
     const x = tn[t * 3], y = tn[t * 3 + 1], z = tn[t * 3 + 2];
     tnP[t * 3] = R[0] * x + R[1] * y + R[2] * z; tnP[t * 3 + 1] = R[3] * x + R[4] * y + R[5] * z; tnP[t * 3 + 2] = R[6] * x + R[7] * y + R[8] * z;
   }
-  return { P, tn: tnP, R, c, s, ty, minY: minY + ty, grid: new TriGrid(P, idx) };
+  const grid = new TriGrid(P, idx);
+  grid.compT = M.compT;
+  return { P, tn: tnP, R, c, s, ty, minY: minY + ty, grid };
 }
 
 // Point d'entrée pour la page et les essais : tout en un

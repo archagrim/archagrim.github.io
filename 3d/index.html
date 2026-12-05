@@ -1110,7 +1110,7 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
         </div>
         <p class="foot" id="supToolNote" hidden></p>
       </div>
-      <p class="foot help" id="supNote">Des supports pensés pour les figurines en résine. Chaque point qui tomberait sinon dans la cuve (bout des doigts, menton, mèches, pointe d'une arme) reçoit une pointe fine, comme les arêtes et les dessous trop couchés ; les premiers millimètres, qui portent tout l'arrachement, ont des supports plus solides. La figurine est penchée pour en mettre moins : « Trouver la meilleure » garde les supports loin du visage (l'avant de la tête) ou de la zone peinte avec « Protéger ». Les supports voisins se rejoignent en branches et les grandes colonnes sont reliées entre elles. « Ajouter » et « Retirer » : cliquez sur la figurine ou sur un support. Un point rouge n'a pas trouvé de chemin jusqu'au plateau. L'export donne alors la figurine penchée avec ses supports et son radeau : ouvrez-la telle quelle dans SatelLite ou CHITUBOX, sans y ajouter d'autres supports.</p>
+      <p class="foot help" id="supNote">Des supports pensés pour les figurines en résine. Chaque point qui tomberait sinon dans la cuve (bout des doigts, menton, mèches, pointe d'une arme) reçoit une pointe fine, comme les arêtes et les dessous trop couchés ; les premiers millimètres, qui portent tout l'arrachement, ont des supports plus solides. La figurine est penchée pour en mettre moins : « Trouver la meilleure » garde les supports loin du visage (l'avant de la tête) ou de la zone peinte avec « Protéger ». Les supports voisins se rejoignent en branches et les grandes colonnes sont reliées entre elles. « Ajouter » et « Retirer » : cliquez sur la figurine ou sur un support. Un point rouge est un îlot resté sans support : ce morceau commencerait dans le vide et manquerait, il faut le corriger. Un point orange est un surplomb déjà tenu par ses bords : au pire une surface un peu granuleuse. Les points se voient à travers la figurine. L'export donne alors la figurine penchée avec ses supports et son radeau : ouvrez-la telle quelle dans SatelLite ou CHITUBOX, sans y ajouter d'autres supports.</p>
   </div></div>
 </section>
 </div>
@@ -3535,7 +3535,9 @@ $('mfBtn').addEventListener('click', export3MF);
 // dans la scène. Les retouches (points ajoutés, retirés, zone protégée) sont gardées dans le repère du modèle,
 // pour survivre à un changement d'inclinaison.
 const supMat = new THREE.MeshStandardMaterial({ color: '#8FB4F0', roughness: 0.5, metalness: 0, flatShading: true });
-const supFailMat = new THREE.MeshBasicMaterial({ color: '#FF3B30', depthTest: false, transparent: true, opacity: 0.95 });
+// points restés sans support : rouge = îlot qui manquerait, orange = surplomb, simple défaut de surface
+const supFailMat = new THREE.MeshBasicMaterial({ color: '#FFFFFF', depthTest: false, transparent: true, opacity: 0.95 });
+const SUP_FAIL_COL = [new THREE.Color('#FF9F0A'), new THREE.Color('#FF3B30')];
 const supOverMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const SUP_KEY = 'atelier3d.sup';
 const supPrefs = (() => { try { return JSON.parse(localStorage.getItem(SUP_KEY)) || {}; } catch (e) { return {}; } })();
@@ -3684,13 +3686,17 @@ function supRender() {
   mesh.castShadow = true;
   scene.add(mesh);
   let fails = null;
-  const nf = r.fails.length / 3;
+  const nf = r.fails.length / 4;
   if (nf) {
     const rad = Math.max(0.45, r.spacing * 0.3);
     fails = new THREE.InstancedMesh(new THREE.SphereGeometry(rad, 12, 8), supFailMat, nf);
     fails.renderOrder = 6;
-    const m = new THREE.Matrix4();
-    for (let i = 0; i < nf; i++) fails.setMatrixAt(i, m.makeTranslation(r.fails[i * 3], r.fails[i * 3 + 1], r.fails[i * 3 + 2]));
+    const m = new THREE.Matrix4(), sc = new THREE.Vector3(), q = new THREE.Quaternion(), at = new THREE.Vector3();
+    for (let i = 0; i < nf; i++) {
+      const grave = r.fails[i * 4 + 3] > 0, k = grave ? 1 : 0.65;
+      fails.setMatrixAt(i, m.compose(at.set(r.fails[i * 4], r.fails[i * 4 + 1], r.fails[i * 4 + 2]), q, sc.set(k, k, k)));
+      fails.setColorAt(i, SUP_FAIL_COL[grave ? 1 : 0]);
+    }
     fails.raycast = () => {};
     scene.add(fails);
   }
@@ -3913,11 +3919,16 @@ function renderSupUI() {
   let isl = 0;
   for (let i = 3; i < S.res.contacts.length; i += 5) if (S.res.contacts[i] === 0) isl++;
   lines.push(['', '<strong>' + pl(st.supports, 'support', 'supports') + '</strong>' + (isl ? ', dont ' + pl(isl, 'pointe', 'pointes') + ' sous les îlots' : '') + (st.columns < st.plate ? ', ' + pl(st.columns, 'colonne', 'colonnes') + ' grâce aux branches' : '') + '.']);
-  if (st.fails) lines.push(['bad', '<strong>' + pl(st.fails, 'point sans support', 'points sans support') + '</strong>, en rouge : pas de chemin jusqu\'au plateau. Ajoutez un support juste à côté, ou changez l\'inclinaison.']);
+  if (st.failsSerious) lines.push(['bad', '<strong>' + pl(st.failsSerious, 'îlot sans support', 'îlots sans support') + '</strong>, en rouge : ce morceau commencerait dans le vide et manquerait. Ajoutez un support juste à côté, ou changez l\'inclinaison.']);
+  if (st.failsMinor) lines.push(['warn', pl(st.failsMinor, 'point de surplomb', 'points de surplomb') + ' sans support, en orange : la surface tient déjà par ses bords, elle sera au pire un peu granuleuse. À reprendre seulement sur une partie visible.']);
+  if (st.branched || st.bridges) lines.push(['info', [st.branched ? pl(st.branched, 'pointe rattachée', 'pointes rattachées') + ' en biais à une colonne voisine' : '', st.bridges ? pl(st.bridges, 'petit pont', 'petits ponts') + ' vers la partie juste en dessous, faute de place pour une colonne' : ''].filter(Boolean).join(' et ') + '.']);
   if (st.protHits) lines.push(['warn', pl(st.protHits, 'support touche', 'supports touchent') + ' la zone protégée : sans eux, ces points tomberaient. Changez l\'inclinaison pour les éviter.']);
   if (st.onModel) lines.push(['info', pl(st.onModel, 'support posé', 'supports posés') + ' sur la figurine elle-même, faute de passage : une petite marque à poncer.']);
   const top = supPose(it, S.res.tilt, S.res.az, S.res.lift).top;
-  lines.push(['info', 'Supports et radeau : ' + ml(S.res.vol / 1000) + ' de résine. Hauteur d\'impression : ' + fmt(top, 0) + ' mm.']);
+  // durée : environ 12,5 s par couche, d'après l'estimation de SatelLite pour la Saturn 4 Ultra 16K
+  const dur = (layers) => { const m = Math.round(layers * 12.5 / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
+  const l50 = Math.ceil(top / 0.05), l30 = Math.ceil(top / 0.03);
+  lines.push(['info', 'Supports et radeau : ' + ml(S.res.vol / 1000) + ' de résine. Hauteur d\'impression : ' + fmt(top, 0) + ' mm, soit ' + fmtInt(l50) + ' couches de 50 µm (environ ' + dur(l50) + ') ou ' + fmtInt(l30) + ' de 30 µm (environ ' + dur(l30) + ').']);
   rep.innerHTML = lines.map(([c, h]) => '<p' + (c ? ' class="' + c + '"' : '') + '>' + h + '</p>').join('');
 }
 $('supGo').addEventListener('click', () => { const it = shownItem(); if (!it) return; const S = supState(it); supRun(it, !S.res && !S.manual); });
