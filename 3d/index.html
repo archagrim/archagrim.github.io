@@ -1092,12 +1092,23 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
           <button type="button" data-sforce="normal" aria-pressed="true">Normaux</button>
           <button type="button" data-sforce="strong" aria-pressed="false">Solides</button>
         </div>
+        <div class="row-btns"><button class="btn plain" id="supRaftHoles" type="button" aria-pressed="false">Radeau ajouré</button><button class="btn plain" id="supBall" type="button" aria-pressed="false">Pointes à boule</button></div>
         <p class="foot tight" id="supPreNote"></p>
         <h3 class="sub">Inclinaison</h3>
         <div class="row-btns"><button class="btn" id="supAuto" type="button">Trouver la meilleure</button></div>
         <label class="slider"><span>Pente</span><input id="supTilt" type="range" min="0" max="60" step="1" value="35"><output id="supTiltOut"></output></label>
         <label class="slider wide"><span>Vers</span><input id="supAz" type="range" min="0" max="315" step="45" value="0"><output id="supAzOut"></output></label>
         <label class="slider"><span>Hauteur</span><input id="supLift" type="range" min="2" max="15" step="0.5" value="5"><output id="supLiftOut"></output></label>
+        <h3 class="sub">Évider</h3>
+        <div class="segfull seg2" role="group" aria-label="Évider la figurine">
+          <button type="button" data-shol="0" aria-pressed="true">Pleine</button>
+          <button type="button" data-shol="1" aria-pressed="false">Évidée</button>
+        </div>
+        <div id="supHolRow" hidden>
+          <label class="slider"><span>Paroi</span><input id="supWall" type="range" min="1.5" max="3" step="0.1" value="2"><output id="supWallOut"></output></label>
+          <label class="slider"><span>Trous</span><input id="supHole" type="range" min="3" max="6" step="0.5" value="4"><output id="supHoleOut"></output></label>
+        </div>
+        <p class="foot tight" id="supHolNote"></p>
         <h3 class="sub">Retouches</h3>
         <div class="segfull seg3" role="group" aria-label="Retouche au clic">
           <button type="button" data-suptool="add" aria-pressed="false">Ajouter</button>
@@ -1110,7 +1121,7 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
         </div>
         <p class="foot" id="supToolNote" hidden></p>
       </div>
-      <p class="foot help" id="supNote">Des supports pensés pour les figurines en résine. Chaque point qui tomberait sinon dans la cuve (bout des doigts, menton, mèches, pointe d'une arme) reçoit une pointe fine, comme les arêtes et les dessous trop couchés ; les premiers millimètres, qui portent tout l'arrachement, ont des supports plus solides. La figurine est penchée pour en mettre moins : « Trouver la meilleure » garde les supports loin du visage (l'avant de la tête) ou de la zone peinte avec « Protéger ». Les supports voisins se rejoignent en branches et les grandes colonnes sont reliées entre elles. « Ajouter » et « Retirer » : cliquez sur la figurine ou sur un support. Un point rouge est un îlot resté sans support : ce morceau commencerait dans le vide et manquerait, il faut le corriger. Un point orange est un surplomb déjà tenu par ses bords : au pire une surface un peu granuleuse. Les points se voient à travers la figurine. L'export donne alors la figurine penchée avec ses supports et son radeau : ouvrez-la telle quelle dans SatelLite ou CHITUBOX, sans y ajouter d'autres supports.</p>
+      <p class="foot help" id="supNote">Des supports pensés pour les figurines en résine. Chaque point qui tomberait sinon dans la cuve (bout des doigts, menton, mèches, pointe d'une arme) reçoit une pointe fine, comme les arêtes et les dessous trop couchés ; les premiers millimètres, qui portent tout l'arrachement, ont des supports plus solides. La figurine est penchée pour en mettre moins : « Trouver la meilleure » garde les supports loin du visage (l'avant de la tête) ou de la zone peinte avec « Protéger ». Les supports voisins se rejoignent en branches et les grandes colonnes sont reliées entre elles. « Ajouter » et « Retirer » : cliquez sur la figurine ou sur un support. Un point rouge est un îlot resté sans support : ce morceau commencerait dans le vide et manquerait, il faut le corriger. Un point orange est un surplomb déjà tenu par ses bords : au pire une surface un peu granuleuse. Les points se voient à travers la figurine. « Évidée » vide la figurine en gardant une paroi (2 mm conseillés) et perce au moins deux trous d'évacuation par cavité, le premier au plus près du plateau, là où une cavité fermée ferait ventouse ; une cavité qu'aucun trou ne peut traverser proprement est laissée pleine. Les trous sont refaits quand l'inclinaison change. « Radeau ajouré » perce le radeau de petits trous (moins de ventouse et de résine, comme la planche de base d'Elegoo) ; « Pointes à boule » finit chaque pointe par une petite boule qui accroche mieux, au prix d'une marque un peu plus large. L'export donne alors la figurine penchée avec ses supports et son radeau : ouvrez-la telle quelle dans SatelLite ou CHITUBOX, sans y ajouter d'autres supports.</p>
   </div></div>
 </section>
 </div>
@@ -3538,6 +3549,7 @@ const supMat = new THREE.MeshStandardMaterial({ color: '#8FB4F0', roughness: 0.5
 // points restés sans support : rouge = îlot qui manquerait, orange = surplomb, simple défaut de surface
 const supFailMat = new THREE.MeshBasicMaterial({ color: '#FFFFFF', depthTest: false, transparent: true, opacity: 0.95 });
 const SUP_FAIL_COL = [new THREE.Color('#FF9F0A'), new THREE.Color('#FF3B30')];
+const supHoleMat = new THREE.MeshBasicMaterial({ color: '#1C1C22' });
 const supOverMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const SUP_KEY = 'atelier3d.sup';
 const supPrefs = (() => { try { return JSON.parse(localStorage.getItem(SUP_KEY)) || {}; } catch (e) { return {}; } })();
@@ -3560,11 +3572,11 @@ function supSource(it) {
 function supState(it) {
   if (!it.sup) {
     const preset = presetFor(it.stats.h * it.scale);
-    it.sup = { preset, presetAuto: true, force: supPrefs.force || 'normal', tilt: 35, az: 0, lift: PRESETS[preset].lift, protect: null, adds: [], dels: [], res: null, show: false, busy: false, preview: null, data: it.data, scale: it.scale };
+    it.sup = { preset, presetAuto: true, force: supPrefs.force || 'normal', tilt: 35, az: 0, lift: PRESETS[preset].lift, protect: null, adds: [], dels: [], res: null, show: false, busy: false, preview: null, data: it.data, scale: it.scale, hollow: null, wall: supPrefs.wall || 2, hole: supPrefs.hole || 4 };
   }
   return it.sup;
 }
-const supPrm = (S) => supportParams(S.preset, S.force, S.lift);
+const supPrm = (S) => ({ ...supportParams(S.preset, S.force, S.lift), ball: !!supPrefs.ball, raftHoles: !!supPrefs.raftHoles });
 function supCenter(src) {
   const P = src.pos;
   let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
@@ -3642,14 +3654,14 @@ function supRun(it, auto = false) {
     S.busy = false;
     const first = !S.res || !S.show;
     S.tilt = m.tilt; S.az = m.az;
-    S.res = { pos: m.pos, idx: m.idx, sid: m.sid, contacts: m.contacts, fails: m.fails, stats: m.stats, vol: m.vol, ty: m.ty, c, s: it.scale, data: it.data, tilt: m.tilt, az: m.az, lift: S.lift, spacing: prm.spacing };
+    S.res = { pos: m.pos, idx: m.idx, sid: m.sid, contacts: m.contacts, fails: m.fails, stats: m.stats, vol: m.vol, ty: m.ty, c, s: it.scale, data: it.data, tilt: m.tilt, az: m.az, lift: S.lift, spacing: prm.spacing, model: m.model || null, holes: m.holes || [] };
     S.scale = it.scale;
     S.show = true;
     supRender();
     renderSupUI();
     if (first && single && single.it === it) frame(currentDir(), 600, easeOut);
   };
-  wk.w.postMessage({ op: 'build', seq, prm, auto, tilt: S.tilt, az: S.az, c, s: it.scale, protect: prot, adds: S.adds, dels: S.dels });
+  wk.w.postMessage({ op: 'build', seq, prm, auto, tilt: S.tilt, az: S.az, c, s: it.scale, protect: prot, adds: S.adds, dels: S.dels, hollow: S.hollow ? { wall: S.wall, hole: S.hole } : null });
 }
 function supBox() {
   const it = single.it, S = it.sup, v = S.preview || S;
@@ -3671,6 +3683,7 @@ function supClear() {
   if (!supView) return;
   scene.remove(supView.mesh); supView.mesh.geometry.dispose();
   if (supView.fails) { scene.remove(supView.fails); supView.fails.geometry.dispose(); }
+  if (supView.holes) { scene.remove(supView.holes); supView.holes.userData.geo.dispose(); }
   supView = null;
   shadowSig = '';
 }
@@ -3700,7 +3713,24 @@ function supRender() {
     fails.raycast = () => {};
     scene.add(fails);
   }
-  supView = { it, res: r, mesh, fails };
+  // trous d'évacuation : un disque sombre à l'entrée de chaque trou (la figurine affichée n'est pas percée)
+  let holes = null;
+  if (r.holes && r.holes.length) {
+    holes = new THREE.Group();
+    const geo = new THREE.CylinderGeometry(1, 1, 1, 32);
+    for (const h of r.holes) {
+      const m = new THREE.Mesh(geo, supHoleMat);
+      const a = new THREE.Vector3(...h.a);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a);
+      m.scale.set(h.r, 0.7, h.r);
+      m.position.set(...h.C).addScaledVector(a, -0.15);
+      m.raycast = () => {};
+      holes.add(m);
+    }
+    holes.userData.geo = geo;
+    scene.add(holes);
+  }
+  supView = { it, res: r, mesh, fails, holes };
   shadowSig = '';
 }
 // À chaque image : la figurine penchée (ou remise droite), les supports visibles s'ils vont avec
@@ -3730,6 +3760,7 @@ function supFrame() {
     if (supView.mesh.visible !== vis) shadowSig = '';
     supView.mesh.visible = vis;
     if (supView.fails) supView.fails.visible = vis;
+    if (supView.holes) supView.holes.visible = vis;
   }
   // supports dépassés (échelle, retouche du modèle) : recalculés d'eux-mêmes
   if (it && it.sup && it.sup.res && it.sup.show && !it.sup.busy && !it.editing && !supFresh(it) && !painting && !sculpt) supRun(it);
@@ -3899,10 +3930,20 @@ function renderSupUI() {
   for (const b of document.querySelectorAll('[data-sforce]')) b.setAttribute('aria-pressed', String(b.dataset.sforce === S.force));
   for (const b of document.querySelectorAll('[data-suptool]')) b.setAttribute('aria-pressed', String(b.dataset.suptool === supTool));
   const prm = supPrm(S), v = S.preview || S;
-  $('supPreNote').textContent = 'Pointes de ' + fmt(prm.tip, 2) + ' mm, espacées de ' + fmt(prm.spacing, 1) + ' mm ; surfaces soutenues sous ' + prm.angle + '°.';
+  $('supPreNote').textContent = 'Pointes de ' + fmt(prm.tip, 2) + ' mm' + (prm.ball ? ' finies par une boule de ' + fmt(prm.tip * 1.25, 2) + ' mm' : '') + ', espacées de ' + fmt(prm.spacing, 1) + ' mm ; surfaces soutenues sous ' + prm.angle + '°.' + (prm.raftHoles ? ' Radeau percé de trous de 2 mm tous les 3 mm.' : '');
+  $('supRaftHoles').setAttribute('aria-pressed', String(!!prm.raftHoles));
+  $('supBall').setAttribute('aria-pressed', String(!!prm.ball));
   $('supTilt').value = String(v.tilt); $('supTiltOut').textContent = v.tilt + '°';
   $('supAz').value = String(v.az); $('supAzOut').textContent = azText(v.az);
   $('supLift').value = String(v.lift); $('supLiftOut').textContent = fmt(v.lift, 1) + ' mm';
+  for (const b of document.querySelectorAll('[data-shol]')) b.setAttribute('aria-pressed', String((b.dataset.shol === '1') === !!S.hollow));
+  $('supHolRow').hidden = !S.hollow;
+  $('supWall').value = String(S.wall); $('supWallOut').textContent = fmt(S.wall, 1) + ' mm';
+  $('supHole').value = String(S.hole); $('supHoleOut').textContent = 'Ø ' + fmt(S.hole, 1) + ' mm';
+  const hMM = it.stats.h * it.scale;
+  $('supHolNote').textContent = S.hollow
+    ? 'Paroi de ' + fmt(S.wall, 1) + ' mm, au moins deux trous par cavité, le premier du côté du plateau. Les trous suivent l\'inclinaison.'
+    : hMM >= 95 ? 'À ' + fmt(hMM, 0) + ' mm, évider économise beaucoup de résine et allège l\'arrachement.' : 'Sous 10 cm, une figurine s\'imprime d\'habitude pleine.';
   $('supBrushOut').textContent = fmt(supBrushMM(), 1) + ' mm';
   $('supProtRow').hidden = supTool !== 'protect';
   $('supErase').setAttribute('aria-pressed', String(supErase));
@@ -3924,6 +3965,17 @@ function renderSupUI() {
   if (st.branched || st.bridges) lines.push(['info', [st.branched ? pl(st.branched, 'pointe rattachée', 'pointes rattachées') + ' en biais à une colonne voisine' : '', st.bridges ? pl(st.bridges, 'petit pont', 'petits ponts') + ' vers la partie juste en dessous, faute de place pour une colonne' : ''].filter(Boolean).join(' et ') + '.']);
   if (st.protHits) lines.push(['warn', pl(st.protHits, 'support touche', 'supports touchent') + ' la zone protégée : sans eux, ces points tomberaient. Changez l\'inclinaison pour les éviter.']);
   if (st.onModel) lines.push(['info', pl(st.onModel, 'support posé', 'supports posés') + ' sur la figurine elle-même, faute de passage : une petite marque à poncer.']);
+  const ho = st.hollow;
+  if (ho) {
+    if (!ho.cavities) lines.push(['warn', 'Rien à évider : la figurine est partout plus fine que deux parois de ' + fmt(ho.wall, 1) + ' mm. Elle reste pleine.']);
+    else {
+      const cav = ho.cavities - ho.undrained;
+      if (cav) lines.push(['', '<strong>Évidée</strong> : paroi de ' + fmt(ho.wall, 1) + ' mm, ' + pl(cav, 'cavité', 'cavités') + ', ' + pl(ho.holes, 'trou', 'trous') + ' d\'évacuation (Ø ' + [...new Set(ho.holeD)].map(d => fmt(d, 1)).join(' et ') + ' mm), en noir. ' + ml(ho.saved / 1000) + ' de résine en moins.']);
+      if (ho.undrained) lines.push(['warn', pl(ho.undrained, 'cavité laissée pleine', 'cavités laissées pleines') + ' : aucun trou ne pouvait la traverser proprement. Sans trou, la résine resterait prisonnière.']);
+      if (cav && ho.holes < cav * 2) lines.push(['warn', 'Une cavité n\'a qu\'un trou : au lavage, faites bien passer l\'alcool par ce trou.']);
+      if (st.internal) lines.push(['info', pl(st.internal, 'support', 'supports') + ' à l\'intérieur de la cavité, sous un îlot de la paroi : invisibles une fois la pièce finie.']);
+    }
+  }
   const top = supPose(it, S.res.tilt, S.res.az, S.res.lift).top;
   // durée : environ 12,5 s par couche, d'après l'estimation de SatelLite pour la Saturn 4 Ultra 16K
   const dur = (layers) => { const m = Math.round(layers * 12.5 / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
@@ -3955,6 +4007,35 @@ for (const b of document.querySelectorAll('[data-sforce]')) b.addEventListener('
   if (S.res) supRun(it); else renderSupUI();
 });
 for (const b of document.querySelectorAll('[data-suptool]')) b.addEventListener('click', () => setSupTool(supTool === b.dataset.suptool ? null : b.dataset.suptool));
+// options gardées d'une figurine à l'autre : radeau ajouré, pointes à boule
+for (const [id, key] of [['supRaftHoles', 'raftHoles'], ['supBall', 'ball']]) $(id).addEventListener('click', () => {
+  supPrefs[key] = !supPrefs[key]; saveSupPrefs();
+  const it = shownItem(); if (!it) return;
+  const S = supState(it);
+  if (S.res) supRun(it); else renderSupUI();
+});
+for (const b of document.querySelectorAll('[data-shol]')) b.addEventListener('click', () => {
+  const it = shownItem(); if (!it) return;
+  const S = supState(it), on = b.dataset.shol === '1';
+  if (!!S.hollow === on) return;
+  S.hollow = on ? { on: true } : null;
+  if (S.res) supRun(it); else renderSupUI();
+});
+for (const [id, key, d] of [['supWall', 'wall', 1], ['supHole', 'hole', 1]]) {
+  $(id).addEventListener('input', () => {
+    const it = shownItem(); if (!it) return;
+    const S = supState(it);
+    S[key] = Number($(id).value);
+    $(id + 'Out').textContent = (key === 'hole' ? 'Ø ' : '') + fmt(S[key], d) + ' mm';
+  });
+  $(id).addEventListener('change', () => {
+    const it = shownItem(); if (!it) return;
+    const S = supState(it);
+    S[key] = Number($(id).value);
+    supPrefs[key] = S[key]; saveSupPrefs();
+    if (S.res && S.hollow) supRun(it); else renderSupUI();
+  });
+}
 // pente, sens et hauteur : la figurine suit le curseur, les supports sont recalculés au relâchement
 for (const [id, key] of [['supTilt', 'tilt'], ['supAz', 'az'], ['supLift', 'lift']]) {
   $(id).addEventListener('input', () => {
@@ -4002,7 +4083,13 @@ function supExport(it) {
     return o;
   };
   const off = it.orig && it.offset ? it.offset : [0, 0, 0];
-  const fig = [{ pos: xf(src.pos), idx: src.idx.slice(), col: it.data.col ? it.data.col.slice(0, src.V * 3) : undefined }];
+  let fig;
+  if (r.model) {
+    // figurine évidée et percée : coque intérieure et tubes des trous compris
+    let col;
+    if (it.data.col) { col = new Uint8Array(r.model.pos.length).fill(255); col.set(it.data.col.subarray(0, src.V * 3)); }
+    fig = [{ pos: xf(r.model.pos), idx: r.model.idx.slice(), col }];
+  } else fig = [{ pos: xf(src.pos), idx: src.idx.slice(), col: it.data.col ? it.data.col.slice(0, src.V * 3) : undefined }];
   for (const rd of it.rods) { const m = rodMeshData(rd, off); fig.push({ pos: xf(m.pos), idx: m.idx }); }
   fig.push({ pos: r.pos.slice(), idx: r.idx.slice() });
   let base = null;

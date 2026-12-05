@@ -15,6 +15,9 @@
 // Les supports voisins se rejoignent en branches pour faire moins de colonnes, et les grandes colonnes
 // sont reliées entre elles par des croisillons.
 
+import { hollowShell, drillHoles } from './hollow.js';
+import earcut from './lib/earcut.js';
+
 export const PRESETS = {
   mini: { name: 'Miniature', tip: 0.27, tipLen: 1.0, shaft: 0.6, spacing: 1.5, lift: 4, raft: 0.8, heavyTip: 0.4, heavyShaft: 0.95, merge: 2.2, low: 2 },
   fig: { name: 'Figurine', tip: 0.32, tipLen: 1.5, shaft: 0.8, spacing: 2.0, lift: 5, raft: 1.0, heavyTip: 0.5, heavyShaft: 1.3, merge: 3, low: 3 },
@@ -177,7 +180,7 @@ function prepare(pos, idx) {
 
 // ---------- Grille de triangles pour lancer des rayons ----------
 
-class TriGrid {
+export class TriGrid {
   constructor(P, idx) {
     const T = idx.length / 3;
     let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
@@ -214,6 +217,19 @@ class TriGrid {
     this.start = start; this.list = list;
     this.stamp = new Uint32Array(T); this.ray = 0;
     this.compT = null; this.skipC = -1;      // pour ignorer un morceau du modèle (le sien) le temps d'un rayon
+  }
+  // Triangles rangés dans les cases qui touchent la boîte [lo, hi] (sans doublon)
+  inBox(lo, hi, out) {
+    const { x0, y0, z0, cell, nx, ny, nz, start, list, stamp } = this;
+    const id = ++this.ray;
+    if (id === 0xffffffff) { stamp.fill(0); this.ray = 1; }
+    const ci = (v, o, n) => Math.min(n - 1, Math.max(0, Math.floor((v - o) / cell)));
+    const ax = ci(lo[0], x0, nx), bx = ci(hi[0], x0, nx), ay = ci(lo[1], y0, ny), by = ci(hi[1], y0, ny), az = ci(lo[2], z0, nz), bz = ci(hi[2], z0, nz);
+    for (let x = ax; x <= bx; x++) for (let y = ay; y <= by; y++) for (let z = az; z <= bz; z++) {
+      const c = (x * ny + y) * nz + z;
+      for (let k = start[c], e = start[c + 1]; k < e; k++) { const t = list[k]; if (stamp[t] !== this.ray) { stamp[t] = this.ray; out.push(t); } }
+    }
+    return out;
   }
   // Premier triangle touché par le rayon o + t·d (d unitaire), pour tmin < t < tmax ; null sinon
   hit(o, d, tmax, tmin = 1e-4) {
@@ -420,7 +436,7 @@ function buildMesh() {
     vol += 4 / 3 * Math.PI * r * r * r;
   };
   // radeau : contour convexe autour des pieds des supports, biseauté sur le dessus pour le décoller facilement
-  const raft = (pts, h, margin, s) => {
+  const raft = (pts, h, margin, s, holes) => {
     if (!pts.length) return;
     const ring = (r) => {
       const P = pts.map(p => [p[0], p[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -451,6 +467,82 @@ function buildMesh() {
     };
     const bot = ring(margin), top = ring(Math.max(0.3, margin - h * 0.9));
     const n = bot.length, o = pos.n / 3;
+    if (holes) {
+      // radeau ajouré (comme la « planche de base » d'Elegoo) : trous ronds en quinconce, loin du bord et des pieds
+      const { r: rh, sp: hs, avoid } = holes, m = 12;
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const p of top) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+      // sens du contour (aire signée), puis distance au bord du contour du dessus (convexe), positive dedans
+      let ar = 0;
+      for (let i = 0; i < top.length; i++) { const a = top[i], b = top[(i + 1) % top.length]; ar += a[0] * b[1] - b[0] * a[1]; }
+      const sgn = ar < 0 ? 1 : -1;
+      const inset = (x, z) => {
+        let d = Infinity;
+        for (let i = 0; i < top.length; i++) {
+          const a = top[i], b = top[(i + 1) % top.length], ex = b[0] - a[0], ez = b[1] - a[1], L = Math.hypot(ex, ez);
+          if (L < 1e-9) continue;
+          d = Math.min(d, sgn * ((x - a[0]) * ez - (z - a[1]) * ex) / L);
+        }
+        return d;
+      };
+      const centers = [];
+      for (let row = 0, z = z0; z <= z1; row++, z += hs * 0.866) {
+        for (let x = x0 + (row & 1 ? hs / 2 : 0); x <= x1; x += hs) {
+          if (inset(x, z) < rh + 0.8) continue;
+          if (avoid.some(f => Math.hypot(f[0] - x, f[1] - z) < f[2] + rh + 0.4)) continue;
+          centers.push([x, z]);
+        }
+      }
+      if (centers.length) {
+        const data = [], holeIdx = [], ids = [], idsB = [];
+        for (let i = 0; i < n; i++) { data.push(top[i][0], top[i][1]); ids.push(o + n + i); idsB.push(o + i); }
+        const hb = [], ht = [];
+        for (const p of bot) vert([p[0], 0, p[1]]);
+        for (const p of top) vert([p[0], h, p[1]]);
+        for (const c of centers) {
+          holeIdx.push(data.length / 2);
+          const b0 = pos.n / 3;
+          for (let j = 0; j < m; j++) { const a = j / m * Math.PI * 2, x = c[0] + Math.cos(a) * rh, z = c[1] + Math.sin(a) * rh; vert([x, 0, z]); data.push(x, z); }
+          const t0 = pos.n / 3;
+          for (let j = 0; j < m; j++) { const a = j / m * Math.PI * 2; vert([c[0] + Math.cos(a) * rh, h, c[1] + Math.sin(a) * rh]); }
+          for (let j = 0; j < m; j++) { ids.push(t0 + j); idsB.push(b0 + j); }
+          hb.push(b0); ht.push(t0);
+        }
+        const P3 = (v) => [pos.a[v * 3], pos.a[v * 3 + 1], pos.a[v * 3 + 2]];
+        const face = (a, b, c, up) => {
+          const A = P3(a), B = P3(b), C = P3(c), ny = (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]);
+          if ((ny > 0) === up) tri(a, b, c, s); else tri(a, c, b, s);
+        };
+        // dessus : contour du dessus percé ; dessous : contour du dessous (plus large) percé aux mêmes endroits
+        const tt = earcut(data, holeIdx);
+        for (let i = 0; i < tt.length; i += 3) face(ids[tt[i]], ids[tt[i + 1]], ids[tt[i + 2]], true);
+        const dataB = data.slice();
+        for (let i = 0; i < n; i++) { dataB[i * 2] = bot[i][0]; dataB[i * 2 + 1] = bot[i][1]; }
+        const tb = earcut(dataB, holeIdx);
+        for (let i = 0; i < tb.length; i += 3) face(idsB[tb[i]], idsB[tb[i + 1]], idsB[tb[i + 2]], false);
+        // bord biseauté
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n;
+          tri(o + i, o + n + i, o + j, s); tri(o + j, o + n + i, o + n + j, s);
+        }
+        // parois des trous, tournées vers le vide
+        hb.forEach((b0, k) => {
+          const t0 = ht[k], c = centers[k];
+          for (let j = 0; j < m; j++) {
+            const j1 = (j + 1) % m;
+            const A = P3(b0 + j), B = P3(b0 + j1), C = P3(t0 + j);
+            const nx = (B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]), nz = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
+            const inward = nx * (c[0] - A[0]) + nz * (c[1] - A[2]) > 0;
+            if (inward) { tri(b0 + j, b0 + j1, t0 + j, s); tri(b0 + j1, t0 + j1, t0 + j, s); }
+            else { tri(b0 + j, t0 + j, b0 + j1, s); tri(b0 + j1, t0 + j, t0 + j1, s); }
+          }
+        });
+        let A = 0;
+        for (let i = 0; i < n; i++) { const p = bot[i], q = bot[(i + 1) % n]; A += p[0] * q[1] - q[0] * p[1]; }
+        vol += (Math.abs(A) / 2 * 0.95 - centers.length * Math.PI * rh * rh) * h;
+        return centers.length;
+      }
+    }
     let cx = 0, cz = 0;
     for (const p of bot) { cx += p[0]; cz += p[1]; }
     cx /= n; cz /= n;
@@ -466,14 +558,25 @@ function buildMesh() {
     let A = 0;
     for (let i = 0; i < n; i++) { const p = bot[i], q = bot[(i + 1) % n]; A += p[0] * q[1] - q[0] * p[1]; }
     vol += Math.abs(A) / 2 * h * 0.95;
+    return 0;
   };
   return { cone, ball, raft, out: () => ({ pos: pos.view.slice(), idx: idx.view.slice(), sid: sid.view.slice(), vol }) };
 }
 
 // Calcule les supports. M : modèle préparé ; X : repère d'impression déjà calculé (points, grille).
-function makeSupports(M, X, prm, protect, adds, dels) {
+function makeSupports(M, X, prm, protect, adds, dels, extra) {
   const { P, grid, minY } = X;
   const { W, widx, vn, T, idx, rep } = M;
+  // figurine évidée : la coque intérieure ne reçoit que les supports d'îlots (invisibles, dans la cavité),
+  // et rien ne vient se planter autour d'un trou d'évacuation
+  const inner = extra && extra.inner, innerW = inner ? new Uint8Array(W) : null;
+  if (inner) for (let i = 0; i < inner.length; i++) if (inner[i]) innerW[M.map[i]] = 1;
+  const holes = (extra && extra.holes) || [];
+  const nearHole = (p) => holes.some(h => {
+    const q = sub(p, h.C), s = dot(q, h.a);
+    if (s < -1.5 || s > h.len + 1) return false;
+    return len(sub(q, mulS(h.a, s))) < h.r + 1.2;
+  });
   const R = X.R;
   const raftTop = prm.raft, sp = prm.spacing, cosA = Math.cos(prm.angle * Math.PI / 180);
   const lowY = minY + prm.low;
@@ -565,7 +668,7 @@ function makeSupports(M, X, prm, protect, adds, dels) {
       for (let j = 0; j < 3; j++) { const w = widx[t * 3 + j]; if (w !== a && w !== b) third = w; }
       if (third < 0 || dot(sub(Pw(third), A), up) <= 0) { ok = false; break; }
     }
-    if (!ok || (protW && (protW[a] || protW[b]))) continue;
+    if (!ok || (protW && (protW[a] || protW[b])) || (innerW && (innerW[a] || innerW[b]))) continue;
     const n = unit(add(n1, n2));
     const steps = Math.max(1, Math.round(L / (sp * 0.5)));
     for (let i = 0; i < steps; i++) ridge.push({ p: add(A, mulS(e, (i + 0.5) / steps)), n, kind: 1 });
@@ -579,6 +682,7 @@ function makeSupports(M, X, prm, protect, adds, dels) {
     const ny = X.tn[t * 3 + 1];
     if (-ny <= cosA) continue;
     if (protTri(t)) continue;
+    if (inner && (inner[idx[t * 3]] || inner[idx[t * 3 + 1]] || inner[idx[t * 3 + 2]])) continue;
     const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
     const A = [P[a], P[a + 1], P[a + 2]], B = [P[b], P[b + 1], P[b + 2]], C = [P[c], P[c + 1], P[c + 2]];
     const ar = len(cross(sub(B, A), sub(C, A))) / 2;
@@ -607,6 +711,7 @@ function makeSupports(M, X, prm, protect, adds, dels) {
   const kept = [], H = new PointHash(sp), Hm = new PointHash(sp);
   for (const c of cands) {
     if (c.kind !== 3 && deleted(c.p)) continue;
+    if (holes.length && nearHole(c.p)) continue;
     const low = c.p[1] < lowY;
     if (c.kind === 0) { if (Hm.near(c.p, sp * 0.35)) continue; }
     else if (c.kind !== 3 && H.near(c.p, low ? sp * 0.8 : sp)) continue;
@@ -749,6 +854,8 @@ function makeSupports(M, X, prm, protect, adds, dels) {
     const A = add(s.c.p, mulS(s.d, -pen));
     geo.cone(A, s.T, s.tipR, s.shaftR, s.sid);
     geo.ball(s.T, s.shaftR * 1.05, s.sid);
+    // pointe à boule (contact sphérique d'Elegoo) : une petite boule au contact, accroche plus large et arrondie
+    if (prm.ball) { const rb = s.tipR * 1.25; geo.ball(add(s.c.p, mulS(s.d, rb * 0.3)), rb, s.sid); }
     contacts.push(s.c.p[0], s.c.p[1], s.c.p[2], s.c.kind, s.sid);
   };
 
@@ -786,7 +893,7 @@ function makeSupports(M, X, prm, protect, adds, dels) {
   }
   // 4 bis. points restés sans chemin : on cherche plus large, puis une branche vers une colonne voisine,
   // puis une pose sur la figurine. Ce qui reste est signalé, en distinguant les vrais îlots des simples surplombs.
-  let late = 0, branched = 0, bridges = 0, failsSerious = 0;
+  let late = 0, branched = 0, bridges = 0, internal = 0, failsSerious = 0;
   pending.sort((a, b) => (serious(b.c) - serious(a.c)) || a.c.p[1] - b.c.p[1]);
   for (const q of pending) {
     const c = q.c, s = q.s;
@@ -816,7 +923,7 @@ function makeSupports(M, X, prm, protect, adds, dels) {
       link(e.T, foot, e.shaftR, e.sid);
       geo.ball(foot, e.shaftR * 1.05, e.sid);
       geo.cone(foot, add(e.H, mulS(e.nU, -0.15)), e.shaftR, e.tipR, e.sid);
-      onModel.push(e);
+      if (innerW && c.w !== undefined && innerW[c.w]) internal++; else onModel.push(e);
       continue;
     }
     const grave = serious(c);
@@ -828,7 +935,7 @@ function makeSupports(M, X, prm, protect, adds, dels) {
       // les deux moitiés se chevauchent un peu : jamais deux anneaux au même endroit
       geo.cone(A, add(mid, mulS(br.d, 0.06)), s.tipR, rm, sid); geo.cone(sub(mid, mulS(br.d, 0.06)), B, rm, s.tipR, sid);
       contacts.push(c.p[0], c.p[1], c.p[2], c.kind, sid);
-      bridges++;
+      if (innerW && c.w !== undefined && innerW[c.w]) internal++; else bridges++;
       continue;
     }
     if (grave) failsSerious++;
@@ -841,7 +948,7 @@ function makeSupports(M, X, prm, protect, adds, dels) {
     const base = [c.top[0], raftTop + footH, c.top[2]];
     if (c.top[1] > base[1]) geo.cone([c.top[0], c.top[1] - c.r * 0.4, c.top[2]], [base[0], base[1] - footH * 0.4, base[2]], c.r, c.r, c.sid);
     geo.cone([c.top[0], raftTop - 0.1, c.top[2]], base, c.r * 2.4, c.r, c.sid);
-    feet.push([c.top[0], c.top[2]]);
+    feet.push([c.top[0], c.top[2], c.r * 2.4]);
   }
   // 6. croisillons entre les grandes colonnes voisines
   const braced = new Set();
@@ -870,7 +977,7 @@ function makeSupports(M, X, prm, protect, adds, dels) {
     }
   }
   // 7. radeau
-  geo.raft(feet.length ? feet : [[0, 0]], prm.raft, Math.max(1.5, prm.shaft * 2.5), -1);
+  const raftHoles = geo.raft(feet.length ? feet : [[0, 0, 0]], prm.raft, Math.max(1.5, prm.shaft * 2.5), -1, prm.raftHoles ? { r: 1, sp: 3, avoid: feet } : null);
 
   // 8. vérification : îlots restés sans support, surfaces en surplomb trop loin d'un support
   const placed = new PointHash(sp);
@@ -881,7 +988,7 @@ function makeSupports(M, X, prm, protect, adds, dels) {
   return {
     ...out, contacts: new Float32Array(contacts), fails: new Float32Array(fails),
     stats: {
-      supports: sidN, plate: plate.length + late, onModel: onModel.length, branched, bridges, fails: fails.length / 4, failsSerious, failsMinor: fails.length / 4 - failsSerious,
+      supports: sidN, plate: plate.length + late, onModel: onModel.length, branched, bridges, internal, raftHoles, fails: fails.length / 4, failsSerious, failsMinor: fails.length / 4 - failsSerious,
       islands, protHits, columns: cols.length, braces, lonely: Math.round(lonely * 3 / Math.max(1, over.length) * 100), overArea,
     },
   };
@@ -913,14 +1020,54 @@ function printFrame(M, R, c, s, prm) {
 
 // Point d'entrée pour la page et les essais : tout en un
 export function computeSupports(M, opt) {
-  const prm = opt.prm;
+  const prm = opt.prm, cache = opt.cache || {};
   let tilt = opt.tilt, az = opt.az;
   if (opt.auto) { const b = bestPose(M, opt.protect, prm); tilt = b.tilt; az = b.az; }
   const R = poseMatrix(tilt, az);
-  const X = opt.frame && opt.frame.key === [tilt, az, opt.c, opt.s, prm.lift, prm.raft].join('|') ? opt.frame : printFrame(M, R, opt.c, opt.s, prm);
-  X.key = [tilt, az, opt.c, opt.s, prm.lift, prm.raft].join('|');
-  const r = makeSupports(M, X, prm, opt.protect, opt.adds, opt.dels);
-  return { ...r, tilt, az, ty: X.ty, frame: X };
+  // Figurine évidée : coque intérieure (gardée tant que la paroi ne change pas), puis trous percés du côté du
+  // plateau pour cette inclinaison ; les supports sont calculés sur la figurine percée.
+  let Mx = M, protect = opt.protect, extra = null, hollow = null, kH = '';
+  if (opt.hollow) {
+    const s = opt.s, hw = opt.hollow;
+    const kS = [hw.wall, s, M.V, M.T].join('|');
+    if (!cache.shell || cache.shell.key !== kS) {
+      const h = Math.max(0.3, hw.wall / 5);
+      cache.shell = { key: kS, sh: hollowShell(M.pos, M.idx, hw.wall / s, { h: h / s, minVol: 30 / (s * s * s), channel: 1.0 / s }) };
+    }
+    const sh = cache.shell.sh;
+    hollow = { wall: hw.wall, hole: hw.hole, cavities: sh.ncomp, small: sh.dropped, holes: 0, undrained: 0, saved: 0, holeD: [] };
+    if (sh.ncomp) {
+      kH = [kS, hw.hole, tilt, az].join('|');
+      if (!cache.drill || cache.drill.key !== kH) {
+        const d = drillHoles({ pos: M.pos, idx: M.idx }, sh, TriGrid, { r: hw.hole / 2 / s, rMin: 1.25 / s, wall: hw.wall / s, down: [-R[3], -R[4], -R[5]], gap: 8 / s });
+        cache.drill = { key: kH, d, M: prepare(d.pos, d.idx) };
+      }
+      const d = cache.drill.d;
+      Mx = cache.drill.M;
+      if (protect) { const p2 = new Uint8Array(Mx.V); p2.set(protect.subarray(0, Math.min(protect.length, Mx.V))); protect = p2; }
+      const undr = new Set(d.undrained);
+      hollow.holes = d.holes.length; hollow.undrained = undr.size;
+      hollow.saved = sh.cavities.reduce((a, c, k) => a + (undr.has(k) ? 0 : c.vol), 0) * s * s * s;
+      hollow.holeD = d.holes.map(h => +(h.r * 2 * s).toFixed(1));
+      extra = { inner: d.inner, holes: d.holes, model: d };
+    }
+  }
+  const key = [tilt, az, opt.c, opt.s, prm.lift, prm.raft, kH].join('|');
+  const X = opt.frame && opt.frame.key === key ? opt.frame : printFrame(Mx, R, opt.c, opt.s, prm);
+  X.key = key;
+  let ex = null, holesP = [];
+  if (extra) {
+    // trous dans le repère d'impression, pour écarter les supports et pour l'affichage
+    const rot = (n) => [R[0] * n[0] + R[1] * n[1] + R[2] * n[2], R[3] * n[0] + R[4] * n[1] + R[5] * n[2], R[6] * n[0] + R[7] * n[1] + R[8] * n[2]];
+    holesP = extra.holes.map(h => {
+      const C = rot(sub(h.C, X.c).map(v => v * X.s)); C[1] += X.ty;
+      return { C, a: rot(h.a), r: h.r * X.s, len: opt.hollow.wall * 1.6 };
+    });
+    ex = { inner: extra.inner, holes: holesP };
+  }
+  const r = makeSupports(Mx, X, prm, protect, opt.adds, opt.dels, ex);
+  if (hollow) r.stats.hollow = hollow;
+  return { ...r, tilt, az, ty: X.ty, frame: X, model: extra ? { pos: extra.model.pos, idx: extra.model.idx } : null, holes: holesP };
 }
 export { prepare };
 
@@ -928,17 +1075,20 @@ export { prepare };
 // Le modèle est envoyé une fois (« load ») ; les calculs suivants réutilisent sa préparation et,
 // si l'inclinaison n'a pas changé, la grille du repère d'impression.
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-  let M = null, frame = null;
+  let M = null, frame = null, cache = {};
   self.onmessage = (e) => {
     const d = e.data;
     try {
-      if (d.op === 'load') { M = prepare(d.pos, d.idx); frame = null; self.postMessage({ type: 'loaded', seq: d.seq }); return; }
+      if (d.op === 'load') { M = prepare(d.pos, d.idx); frame = null; cache = {}; self.postMessage({ type: 'loaded', seq: d.seq }); return; }
       if (d.op === 'build') {
         if (!M) throw new Error('modèle absent');
-        const r = computeSupports(M, { ...d, frame });
+        const r = computeSupports(M, { ...d, frame, cache });
         frame = r.frame;
-        self.postMessage({ type: 'built', seq: d.seq, pos: r.pos, idx: r.idx, sid: r.sid, vol: r.vol, contacts: r.contacts, fails: r.fails, stats: r.stats, tilt: r.tilt, az: r.az, ty: r.ty },
-          [r.pos.buffer, r.idx.buffer, r.sid.buffer, r.contacts.buffer, r.fails.buffer]);
+        // la figurine percée est copiée (elle reste en cache ici pour le calcul suivant)
+        const model = r.model ? { pos: r.model.pos.slice(), idx: r.model.idx.slice() } : null;
+        const tr = [r.pos.buffer, r.idx.buffer, r.sid.buffer, r.contacts.buffer, r.fails.buffer];
+        if (model) tr.push(model.pos.buffer, model.idx.buffer);
+        self.postMessage({ type: 'built', seq: d.seq, pos: r.pos, idx: r.idx, sid: r.sid, vol: r.vol, contacts: r.contacts, fails: r.fails, stats: r.stats, tilt: r.tilt, az: r.az, ty: r.ty, model, holes: r.holes }, tr);
       }
     } catch (err) {
       self.postMessage({ type: 'error', seq: d.seq, message: String(err && err.message || err) });
