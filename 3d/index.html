@@ -218,6 +218,11 @@ body:not(.has-files) .stage{background:transparent;box-shadow:none}
 .flabel span{font-variant-numeric:tabular-nums}
 .flabel.active{box-shadow:var(--spec),0 0 0 1.5px var(--accent),0 4px 14px color-mix(in srgb,var(--accent) 25%,transparent)}
 .flabel.active b{color:var(--accent)}
+.engr{display:flex;gap:8px;align-items:center}.engr input{flex:1;min-width:0;height:30px;padding:0 10px;border-radius:var(--r-ctl);border:1px solid var(--line-2);background:var(--surface);color:var(--ink);font:inherit;font-size:13px}.engr input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.faillist{margin-top:10px}.fails{display:flex;flex-direction:column;gap:2px;max-height:220px;overflow:auto;margin-top:6px}
+.failrow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:5px 8px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:12.5px;cursor:pointer}
+.failrow:hover{background:var(--fill-hover)}.failrow:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.failrow i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--warn)}.failrow.bad i{background:var(--danger)}.failrow.cup i{background:#BF5AF2}.failrow span{opacity:.7;font-variant-numeric:tabular-nums}
 .mlabel{position:absolute;left:0;top:0;z-index:3;pointer-events:none;padding:4px 10px;border-radius:980px;background:var(--accent);color:var(--accent-ink);font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:var(--shadow);will-change:transform}
 
 .empty{position:absolute;inset:0;display:grid;place-items:center;padding:32px max(24px,env(safe-area-inset-right)) 32px max(24px,env(safe-area-inset-left));overflow:auto}
@@ -933,19 +938,20 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
           <option value="eyechin">Œil → menton</option>
           <option value="arm">Avant-bras</option>
           <option value="hand">Largeur de la main</option>
+          <option value="seat">Cavalier : selle → épaules</option>
           <option value="free">Autre</option>
         </select></label>
         <label class="field">Peuple <select id="msRace" aria-label="Peuple">
-          <option value="human">Humain</option><option value="elf">Elfe</option><option value="dwarf">Nain</option>
-          <option value="orc">Orque</option><option value="ogre">Ogre</option><option value="skaven">Skaven</option>
-          <option value="goblin">Gobelin</option><option value="lizard">Homme-lézard</option><option value="beast">Homme-bête</option>
+          <option value="human">Humain</option><option value="woman">Humaine</option><option value="elf">Elfe</option><option value="dwarf">Nain</option>
+          <option value="orc">Orque</option><option value="blackorc">Orque noir</option><option value="ogre">Ogre</option><option value="skaven">Skaven</option>
+          <option value="goblin">Gobelin</option><option value="lizard">Homme-lézard</option><option value="chaos">Guerrier du Chaos</option><option value="beast">Homme-bête</option>
         </select></label>
         <label class="field">Rang <select id="msRank" aria-label="Rang">
           <option value="1">Troupe</option><option value="1.05">Héros (+5 %)</option><option value="1.1">Seigneur (+10 %)</option>
         </select></label>
         <label class="field" for="msTarget">Doit mesurer <span class="box"><input id="msTarget" type="number" min="0.5" max="400" step="0.1"><span>mm</span></span></label>
         <div class="row-btns"><button class="btn" id="msApply" type="button">Appliquer</button></div>
-        <p class="foot help" id="msHelp">Mesurez deux points sur la figurine (outil Mesurer) : les yeux et le dessus du socle, le sommet de la tête et le menton, le coude et le poignet, ou les deux côtés de la main. Choisissez ce que c'est : la taille se règle pour que cette mesure ait la bonne longueur. Les valeurs proposées suivent votre échelle (yeux d'un homme à 36 mm) ; corrigez-les à l'œil si besoin. Debout, la hauteur des yeux suffit ; pour un cavalier, une figurine penchée ou sans tête, prenez l'avant-bras ou la main, et croisez deux mesures si elles ne s'accordent pas.</p>
+        <p class="foot help" id="msHelp">Mesurez deux points sur la figurine (outil Mesurer) : les yeux et le dessus du socle, le sommet de la tête et le menton, le coude et le poignet, ou les deux côtés de la main. Choisissez ce que c'est : la taille se règle pour que cette mesure ait la bonne longueur. Les valeurs proposées suivent votre figurine de référence (yeux d'un homme à 38,4 mm du sol, à la verticale) ; corrigez-les à l'œil si besoin. Yeux, tête et cavalier se comptent à la verticale, même si le point du bas est posé un peu devant les pieds. Debout, la hauteur des yeux suffit. Pour un cavalier, mesurez de la selle au haut des épaules : la monture suit. Les mains et avant-bras varient beaucoup d'un sculpteur à l'autre : croisez-les avec une autre mesure.</p>
       </div>
       <p class="foot help">Choisissez le diamètre de socle voulu : toutes les cotes suivent et, en taille réelle, le modèle change de taille à l'écran. « Garder cette taille » la mémorise : la figurine se rouvrira toujours à cette taille, aussi sur un autre ordinateur si son dossier y est relié à la bibliothèque.</p>
   </div></div>
@@ -1081,8 +1087,11 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
           <button type="button" data-bmag="8">8 × 3</button>
           <button type="button" data-bmag="10">10 × 3</button>
         </div>
+        <h3 class="sub">Gravé dessous</h3>
+        <div class="engr"><input id="baseTxt" type="text" maxlength="24" placeholder="Nom, facultatif" aria-label="Texte gravé sous le socle" spellcheck="false"><button class="btn" id="baseTxtName" type="button">Nom de la figurine</button></div>
+        <p class="foot tight" id="baseTxtNote" hidden></p>
       </div>
-      <p class="foot help" id="baseNote">Pour une figurine sans socle : un socle est posé sous ses pieds, à la vraie taille choisie, même si vous changez l'échelle de la figurine. « Enfoncé » fait entrer les pieds dans le socle pour qu'ils s'y soudent à l'impression. « Imprimé à part » sépare le socle pour peindre la figurine seule : l'export donne deux fichiers en STL, deux objets côte à côte en 3MF, et les tenons sous les pieds se plantent dans les trous du socle pour le recoller juste. « Garder cette taille » mémorise le socle.</p>
+      <p class="foot help" id="baseNote">Pour une figurine sans socle : un socle est posé sous ses pieds, à la vraie taille choisie, même si vous changez l'échelle de la figurine. « Enfoncé » fait entrer les pieds dans le socle pour qu'ils s'y soudent à l'impression. « Imprimé à part » sépare le socle pour peindre la figurine seule : l'export donne deux fichiers en STL, deux objets côte à côte en 3MF, et les tenons sous les pieds se plantent dans les trous du socle pour le recoller juste. « Garder cette taille » mémorise le socle. « Gravé dessous » creuse un texte de 0,6 mm sous le socle, lisible en retournant la figurine d'avant en arrière, comme l'étiquette de SatelLite ; pas de gravure avec un logement d'aimant.</p>
   </div></div>
 </section>
 <section class="card" id="card-rods" data-card="rods">
@@ -1216,8 +1225,10 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 <section class="card" id="card-export" data-card="export">
   <div class="card-h"><button class="card-t" type="button" aria-expanded="true" aria-controls="cb-export"><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg><span>Fichier pour l'imprimante</span><span class="badge-s" id="cs-export"></span></button><button class="card-i" type="button" aria-pressed="false" aria-label="Aide : Fichier pour l'imprimante" title="Aide"><svg aria-hidden="true"><use href="#i-info"/></svg></button></div>
   <div class="card-b" id="cb-export"><div class="card-in">
+      <label class="slider"><span>Copies</span><input id="expCopies" type="range" min="1" max="12" step="1" value="1"><output id="expCopiesOut">1</output></label>
+      <p class="foot tight" id="expCopiesNote" hidden></p>
       <div class="stack"><button class="btn wide" id="stlBtn" type="button" disabled><svg aria-hidden="true"><use href="#i-download"/></svg><span>Exporter en STL</span></button><button class="btn wide" id="mfBtn" type="button" disabled><svg aria-hidden="true"><use href="#i-download"/></svg><span>Exporter en 3MF</span></button></div>
-      <p class="foot help">Le modèle tel qu'il est affiché : à l'échelle choisie, socle coupé, tiges et réparations comprises, prêt pour votre slicer. Le 3MF est plus léger que le STL et garde la figurine et ses tiges en un seul objet.</p>
+      <p class="foot help">Le modèle tel qu'il est affiché : à l'échelle choisie, socle coupé, tiges et réparations comprises, prêt pour votre slicer. Le 3MF est plus léger que le STL et garde la figurine et ses tiges en un seul objet. « Copies » range plusieurs exemplaires en grille sur le plateau de la Saturn 4 Ultra 16K (211,7 × 118,4 mm, 3 mm d'écart), supports compris : pratique pour imprimer une unité entière d'un coup, comme le « Tableau » de SatelLite.</p>
   </div></div>
 </section>
 <section class="card" id="card-share" data-card="share">
@@ -2387,6 +2398,8 @@ function setControlsEnabled(on) {
   $('keepBtn').disabled = !on;
   $('stlBtn').disabled = !on;
   $('mfBtn').disabled = !on;
+  $('expCopies').disabled = !on;
+  renderCopies();
   if (!on && painting) setPainting(false);
   updatePaintUI();
   $('shotBtn').disabled = !on || recording;
@@ -2655,14 +2668,16 @@ function toScreen(v) {
 // [hauteur, parties du corps] — un nain est plus petit mais a la tête et les mains d'un homme.
 const MS_KEY = 'atelier3d.mesure';
 const msPrefs = (() => { try { return JSON.parse(localStorage.getItem(MS_KEY)) || {}; } catch (e) { return {}; } })();
-const MS_REF = { eye: 36, head: 6, eyechin: 2.9, arm: 7.5, hand: 4.5 };
-const MS_RACE = { human: [1, 1], elf: [1.05, 1], dwarf: [0.78, 1.05], orc: [1.1, 1.25], ogre: [1.6, 1.6], skaven: [0.87, 0.9], goblin: [0.7, 0.8], lizard: [1.15, 1.15], beast: [1.15, 1.15] };
+// Repères calés sur la figurine « référence taille » de Thomas : yeux à 38,4 mm du sol, à la verticale.
+// « seat » : un cavalier assis, de la selle au haut des épaules (environ 0,36 fois la hauteur des yeux debout).
+const MS_REF = { eye: 38.4, head: 6.4, eyechin: 3.1, arm: 8, hand: 4.8, seat: 13.9 };
+const MS_RACE = { human: [1, 1], woman: [0.96, 0.96], elf: [1.05, 1], dwarf: [0.78, 1.05], orc: [1.1, 1.25], blackorc: [1.15, 1.3], ogre: [1.6, 1.6], skaven: [0.78, 0.85], goblin: [0.7, 0.8], lizard: [1.15, 1.15], chaos: [1.25, 1.2], beast: [1.15, 1.15] };
 let msDist = 0, msFree = null, msOverride = null;
 function msTargetValue() {
   const ref = $('msRef').value;
   if (ref === 'free') return msFree;
   const f = MS_RACE[$('msRace').value] || [1, 1];
-  return +(MS_REF[ref] * (ref === 'eye' ? f[0] : f[1]) * Number($('msRank').value || 1)).toFixed(1);
+  return +(MS_REF[ref] * (ref === 'eye' || ref === 'seat' ? f[0] : f[1]) * Number($('msRank').value || 1)).toFixed(1);
 }
 function renderMeasScale() {
   const box = $('msBox');
@@ -2671,11 +2686,13 @@ function renderMeasScale() {
   const ok = !!(it && e && e.it === it && info);
   box.hidden = !ok;
   if (!ok) return;
-  msDist = tmpW[0].distanceTo(tmpW[1]);
+  // Yeux et tête se comptent à la verticale ; avant-bras et main, en longueur.
+  const ref = $('msRef').value, vert = ref === 'eye' || ref === 'head' || ref === 'seat';
+  msDist = vert ? Math.abs(tmpW[0].y - tmpW[1].y) : tmpW[0].distanceTo(tmpW[1]);
   const t = msOverride != null ? msOverride : msTargetValue();
   if (document.activeElement !== $('msTarget')) $('msTarget').value = t ? String(t) : '';
   const want = Number($('msTarget').value);
-  $('msNow').textContent = 'Mesure : ' + fmt(msDist, msDist < 10 ? 2 : 1) + ' mm, à ' + pctText(it.scale) + '.';
+  $('msNow').textContent = 'Mesure : ' + fmt(msDist, msDist < 10 ? 2 : 1) + ' mm' + (vert ? ' en hauteur' : '') + ', à ' + pctText(it.scale) + '.';
   const ns = want > 0 && msDist > 0 ? it.scale * want / msDist : 0;
   $('msApply').disabled = !(ns > 0.01) || Math.abs(ns - it.scale) < 1e-4;
   $('msApply').textContent = ns > 0.01 ? 'Appliquer : ' + pctText(ns) : 'Appliquer';
@@ -2710,7 +2727,10 @@ function updateMeasure() {
     const dist = tmpW[0].distanceTo(tmpW[1]);
     const mid = tmpW[0].clone().add(tmpW[1]).multiplyScalar(0.5);
     const [x, y] = toScreen(mid);
-    mlabel.textContent = fmt(dist, dist < 10 ? 2 : 1) + ' mm';
+    // À côté de la longueur, la hauteur seule (à la verticale) quand les deux points ne sont pas l'un au-dessus de l'autre :
+    // c'est elle qui compte pour la hauteur des yeux, même si le point du bas est posé un peu devant les pieds.
+    const dy = Math.abs(tmpW[0].y - tmpW[1].y);
+    mlabel.textContent = fmt(dist, dist < 10 ? 2 : 1) + ' mm' + (dist - dy > Math.max(0.3, dist * 0.02) && dy > 0.2 ? ' · ' + fmt(dy, dy < 10 ? 2 : 1) + ' en hauteur' : '');
     mlabel.style.transform = `translate(${x}px, ${y - 34}px) translateX(-50%)`;
     mlabel.hidden = false;
   } else mlabel.hidden = true;
@@ -3334,9 +3354,10 @@ function normBase(v) {
     ang: shape === 'round' ? 0 : ((num(v.ang, 0) % 180) + 180) % 180,
     mag: [5, 6, 8, 10].includes(v.mag) ? v.mag : 0, auto: v.auto !== false,
     apart: v.apart === true, pegs: v.pegs !== false,
+    txt: typeof v.txt === 'string' ? v.txt.replace(/\s+/g, ' ').trim().slice(0, 24) : '',
   };
 }
-const baseKey = (b) => (b ? [b.shape, b.a, b.b, b.h, b.bev, b.sink, b.dx, b.dz, b.ang, b.mag, b.apart, b.pegs].join('|') : '');
+const baseKey = (b) => (b ? [b.shape, b.a, b.b, b.h, b.bev, b.sink, b.dx, b.dz, b.ang, b.mag, b.apart, b.pegs, b.txt || ''].join('|') : '');
 const sameBase = (a, b) => baseKey(a && normBase(a)) === baseKey(b && normBase(b));
 const nfmt = (v) => fmt(v, Math.abs(v - Math.round(v)) < 0.05 ? 0 : 1);
 const baseLabel = (b) => (b.shape === 'round' ? 'Ø ' + nfmt(b.a) : nfmt(b.a) + ' × ' + nfmt(b.b)) + ' mm';
@@ -3351,7 +3372,131 @@ function baseForWorker(it) {
     dx: b.dx * u, dz: b.dz * u, ang: b.shape === 'round' ? 0 : b.ang, mag: m ? { r: m[0] / 2 * u, d: m[1] * u } : null,
     n: Math.min(384, Math.max(64, Math.round(Math.PI * big / 0.8))), rc: 0.8 * u, u, band: 1 * u,
     apart: b.apart, pegs: b.pegs, pegD: 2 * u, pegLen: 2 * u, gap: 0.3 * u,   // tenons de 2 mm de long, Ø 2 mm au plus ; trous 0,3 mm plus larges
+    engr: engraveFor(b, u),
   };
+}
+// ----- Texte gravé sous le socle (comme l'étiquette de SatelLite) -----
+// Le texte est dessiné sur un canevas, ses contours suivis pixel par pixel puis lissés : des polygones en mm,
+// centrés sous le socle. Lu en retournant la figurine d'avant en arrière.
+const ENGR_D = 0.6;
+const engrCache = new Map();
+function textShapes(text) {
+  if (engrCache.has(text)) return engrCache.get(text);
+  const px = 140, cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  const font = '700 ' + px + 'px "Segoe UI", "Inter Atelier", Arial, sans-serif';
+  cx.font = font;
+  const m = cx.measureText(text);
+  const W = Math.ceil(m.width + text.length * px * 0.06) + 16, H = Math.ceil(px * 1.3) + 16;
+  cv.width = W; cv.height = H;
+  cx.font = font; cx.fillStyle = '#000'; cx.textBaseline = 'alphabetic';
+  try { cx.letterSpacing = Math.round(px * 0.06) + 'px'; } catch (e) { /* espacement non pris en charge */ }
+  cx.fillText(text, 8, Math.round(px * 1.0) + 8);
+  const a = cx.getImageData(0, 0, W, H).data;
+  const mask = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) mask[i] = a[i * 4 + 3] > 127 ? 1 : 0;
+  // deux pixels qui ne se touchent que par un coin : on comble le coin, pour que chaque contour soit simple
+  for (let y = 0; y + 1 < H; y++) for (let x = 0; x + 1 < W; x++) {
+    const p = y * W + x, A = mask[p], B = mask[p + 1], C = mask[p + W], D = mask[p + W + 1];
+    if (A && D && !B && !C) mask[p + 1] = 1;
+    else if (B && C && !A && !D) mask[p] = 1;
+  }
+  const on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && mask[y * W + x] === 1;
+  // arêtes du bord, matière à gauche ; repère y vers le haut
+  const next = new Map(), key = (x, y) => x + y * (W + 2) * 1;
+  const edges = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!on(x, y)) continue;
+    const Y = H - 1 - y;
+    if (!on(x, y + 1)) edges.push([x, Y, x + 1, Y]);
+    if (!on(x + 1, y)) edges.push([x + 1, Y, x + 1, Y + 1]);
+    if (!on(x, y - 1)) edges.push([x + 1, Y + 1, x, Y + 1]);
+    if (!on(x - 1, y)) edges.push([x, Y + 1, x, Y]);
+  }
+  for (const e of edges) { const k = key(e[0], e[1]); if (!next.has(k)) next.set(k, []); next.get(k).push(e); }
+  const used = new Set(), loops = [];
+  for (const e0 of edges) {
+    if (used.has(e0)) continue;
+    const loop = []; let e = e0;
+    while (e && !used.has(e)) {
+      used.add(e); loop.push(e[0], e[1]);
+      const c = (next.get(key(e[2], e[3])) || []).filter(q => !used.has(q));
+      if (c.length > 1) {
+        // deux pixels qui se touchent par un coin : on tourne à droite, pour ne pas faire passer la boucle deux fois au même point
+        const dx = e[2] - e[0], dy = e[3] - e[1];
+        const turn = (q) => { const ox = q[2] - q[0], oy = q[3] - q[1]; return dx * oy - dy * ox; };   // < 0 : à droite
+        c.sort((p, q) => turn(p) - turn(q));
+      }
+      e = c[0];
+    }
+    if (loop.length >= 8) loops.push(loop);
+  }
+  // lissage : Douglas-Peucker sur la boucle fermée
+  const simplify = (L, tol) => {
+    const n = L.length / 2;
+    if (n < 4) return L;
+    const keep = new Uint8Array(n); keep[0] = 1;
+    let far = 0, fd = -1;
+    for (let i = 1; i < n; i++) { const d = (L[i * 2] - L[0]) ** 2 + (L[i * 2 + 1] - L[1]) ** 2; if (d > fd) { fd = d; far = i; } }
+    keep[far] = 1;
+    const rec = (i, j) => {
+      const ax = L[i * 2], ay = L[i * 2 + 1], bx = L[(j % n) * 2], by = L[(j % n) * 2 + 1];
+      const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1;
+      let best = -1, bd = tol;
+      for (let k = i + 1; k < j; k++) { const d = Math.abs((L[(k % n) * 2] - ax) * dy - (L[(k % n) * 2 + 1] - ay) * dx) / l; if (d > bd) { bd = d; best = k; } }
+      if (best >= 0) { keep[best % n] = 1; rec(i, best); rec(best, j); }
+    };
+    rec(0, far); rec(far, n);
+    const out = [];
+    for (let i = 0; i < n; i++) if (keep[i]) out.push(L[i * 2], L[i * 2 + 1]);
+    return out;
+  };
+  const area = (L) => { let s = 0; for (let i = 0, n = L.length; i < n; i += 2) { const j = (i + 2) % n; s += L[i] * L[j + 1] - L[j] * L[i + 1]; } return s / 2; };
+  const inside = (x, y, L) => { let r = false; for (let i = 0, j = L.length - 2; i < L.length; j = i, i += 2) { const xi = L[i], yi = L[i + 1], xj = L[j], yj = L[j + 1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) r = !r; } return r; };
+  // sans point aligné ni doublon : le découpage en triangles les retirerait et laisserait un trou à côté de la paroi
+  const clean = (L) => {
+    let P = L;
+    for (let pass = 0; pass < 3; pass++) {
+      const out = [], n = P.length / 2;
+      for (let i = 0; i < n; i++) {
+        const a = (i + n - 1) % n, c = (i + 1) % n;
+        const ax = P[a * 2], ay = P[a * 2 + 1], bx = P[i * 2], by = P[i * 2 + 1], cx2 = P[c * 2], cy2 = P[c * 2 + 1];
+        if (bx === ax && by === ay) continue;
+        if (Math.abs((bx - ax) * (cy2 - ay) - (by - ay) * (cx2 - ax)) < 1e-6) continue;
+        out.push(bx, by);
+      }
+      if (out.length === P.length) break;
+      P = out;
+    }
+    return P;
+  };
+  const sm = loops.map(L => clean(simplify(L, 0.9))).filter(L => L.length >= 6 && Math.abs(area(L)) > 4);
+  // hauteur des capitales pour l'échelle : celle du « H »
+  const capPx = (cx.measureText('H').actualBoundingBoxAscent || px * 0.72);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const L of sm) for (let i = 0; i < L.length; i += 2) { x0 = Math.min(x0, L[i]); x1 = Math.max(x1, L[i]); y0 = Math.min(y0, L[i + 1]); y1 = Math.max(y1, L[i + 1]); }
+  const outers = sm.filter(L => area(L) > 0).map(L => ({ outer: L, holes: [] }));
+  for (const L of sm) if (area(L) < 0) { const o = outers.find(q => inside(L[0], L[1], q.outer)); if (o) o.holes.push(L); }
+  const res = { shapes: outers, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0, cap: capPx };
+  engrCache.set(text, res);
+  return res;
+}
+// Polygones du texte en unités du modèle, pour le calcul du socle (null : rien à graver)
+function engraveFor(b, u) {
+  const t = (b.txt || '').trim();
+  if (!t || b.mag) return null;
+  const T = textShapes(t);
+  if (!T.shapes.length) return null;
+  const small = Math.min(b.a, b.b);
+  let cap = Math.min(3.2, small * 0.13);                 // hauteur des capitales en mm
+  let k = cap / T.cap;                                   // mm par pixel
+  const maxW = (b.shape === 'square' ? 0.82 : 0.72) * (b.shape === 'round' ? b.a : Math.max(b.a, b.b));
+  if (T.w * k > maxW) k = maxW / T.w;
+  if (T.cap * k < 1.4) return null;                      // trop petit pour être lisible : pas de gravure
+  // chaque contour est décalé d'un rien (quelques micromètres) : les pieds des lettres, tous sur la même ligne,
+  // ne doivent pas être alignés d'un contour à l'autre, sinon le découpage du dessous en triangles se trompe
+  let n = 0;
+  const tr = (L) => { const j = ++n * 1.7e-4, o = new Float32Array(L.length); for (let i = 0; i < L.length; i += 2) { o[i] = (L[i] - T.cx) * k * u; o[i + 1] = ((L[i + 1] - T.cy) * k + j) * u; } return o; };
+  return { d: Math.min(ENGR_D, b.h * 0.4) * u, shapes: T.shapes.map(s => ({ outer: tr(s.outer), holes: s.holes.map(tr) })), cap: T.cap * k };
 }
 function commitBase(it, delay = 0) {
   clearTimeout(it.baseTimer);
@@ -3413,6 +3558,12 @@ function renderBaseUI() {
   document.querySelectorAll('[data-bmag]').forEach(x => x.setAttribute('aria-pressed', String(Number(x.dataset.bmag) === b.mag)));
   document.querySelectorAll('[data-bsep]').forEach(x => x.setAttribute('aria-pressed', String((x.dataset.bsep === '1') === b.apart)));
   document.querySelectorAll('[data-bpeg]').forEach(x => x.setAttribute('aria-pressed', String((x.dataset.bpeg === '1') === b.pegs)));
+  if (document.activeElement !== $('baseTxt')) $('baseTxt').value = b.txt || '';
+  const tn = $('baseTxtNote'), eg = b.txt ? engraveFor(b, 1) : null;
+  tn.hidden = !b.txt;
+  if (b.txt) tn.textContent = b.mag ? 'Pas de gravure avec un logement d\'aimant : retirez l\'aimant pour graver.'
+    : !eg ? 'Socle trop petit pour graver ce texte lisiblement : raccourcissez-le.'
+    : 'Gravé sur 0,6 mm, lettres de ' + fmt(eg.cap, 1) + ' mm.';
   $('basePegRow').hidden = !b.apart;
   $('baseSinkRow').hidden = b.apart;
   const note = $('basePegNote');
@@ -3436,6 +3587,14 @@ $('baseAdd').addEventListener('click', () => {
   toast('<strong>Socle ' + esc(baseLabel(b)) + ' ajouté</strong> sous les pieds. Choisissez sa forme et sa taille, puis exportez.');
 });
 $('baseDel').addEventListener('click', () => { const it = shownItem(); if (!it || !it.edit.base) return; it.edit.base = null; commitBase(it); });
+$('baseTxt').addEventListener('input', () => { const it = shownItem(); if (it && it.edit.base) setBase(it, { txt: $('baseTxt').value }, 600); });
+$('baseTxtName').addEventListener('click', () => {
+  const it = shownItem(); if (!it || !it.edit.base) return;
+  // le nom du fichier sans le rang (« Seigneur. », « hero. ») ni ce qui suit la virgule
+  const n = baseName(it.name).replace(/^\s*(seigneur|signeur|h[ée]ro|rare|unique|base)\s*[.,]\s*/i, '').split(',')[0].trim().slice(0, 24);
+  $('baseTxt').value = n;
+  setBase(it, { txt: n });
+});
 $('baseCenter').addEventListener('click', () => { const it = shownItem(); if (it) setBase(it, { dx: 0, dz: 0 }); });
 document.querySelectorAll('[data-bshape]').forEach(x => x.addEventListener('click', () => {
   const it = shownItem();
@@ -3521,6 +3680,49 @@ function splitBase(it) {
     base: { pos: D.pos.subarray(bf * 3), idx: bidx, col: D.col ? D.col.subarray(bf * 3) : null },
   };
 }
+// ----- Copies en grille sur le plateau (Saturn 4 Ultra 16K) -----
+const PLATE = [211.68, 118.37];
+const copiesWanted = () => Math.max(1, Math.min(12, Number($('expCopies').value) || 1));
+// Place n exemplaires côte à côte (les pièces gardent leurs positions relatives) ; unit = mm par unité du modèle
+function gridLayout(list, n, unit) {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const m of list) for (let i = 0; i < m.pos.length; i += 3) { const x = m.pos[i], z = m.pos[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  const w = (x1 - x0) * unit, d = (z1 - z0) * unit, gap = 3;
+  const cols = Math.max(1, Math.min(n, Math.floor((PLATE[0] - 4 + gap) / (w + gap)))), rows = Math.ceil(n / cols);
+  const fits = w <= PLATE[0] - 4 && rows * (d + gap) - gap <= PLATE[1] - 4;
+  const max = Math.max(1, Math.floor((PLATE[0] - 4 + gap) / (w + gap))) * Math.max(1, Math.floor((PLATE[1] - 4 + gap) / (d + gap)));
+  return { w, d, gap, cols, rows, fits, max: w > PLATE[0] - 4 || d > PLATE[1] - 4 ? 0 : max };
+}
+function gridCopies(list, n, unit) {
+  if (n <= 1) return list;
+  const L = gridLayout(list, n, unit), out = [];
+  const stepX = (L.w + L.gap) / unit, stepZ = (L.d + L.gap) / unit;
+  const offX = -(Math.min(n, L.cols) - 1) * stepX / 2, offZ = -(L.rows - 1) * stepZ / 2;
+  for (let c = 0; c < n; c++) {
+    const dx = offX + (c % L.cols) * stepX, dz = offZ + Math.floor(c / L.cols) * stepZ;
+    for (const m of list) {
+      const p = new Float32Array(m.pos.length);
+      for (let i = 0; i < p.length; i += 3) { p[i] = m.pos[i] + dx; p[i + 1] = m.pos[i + 1]; p[i + 2] = m.pos[i + 2] + dz; }
+      out.push({ ...m, pos: p, idx: m.idx ? m.idx.slice() : m.idx, col: m.col ? m.col.slice() : m.col });
+    }
+  }
+  return out;
+}
+function renderCopies() {
+  const it = shownItem(), n = copiesWanted(), note = $('expCopiesNote');
+  $('expCopiesOut').textContent = String(n);
+  if (!it || !it.data || n <= 1) { note.hidden = true; return; }
+  const sx = supExport(it);
+  const list = sx ? sx.fig : [{ pos: it.data.pos, idx: it.data.idx }];
+  const L = gridLayout(list, n, sx ? 1 : it.scale);
+  note.hidden = false;
+  note.className = 'foot tight' + (L.fits ? '' : ' warn');
+  note.textContent = L.fits
+    ? n + ' exemplaires en ' + (L.rows > 1 ? L.rows + ' rangées de ' + L.cols : 'une rangée') + (sx ? ', supports compris.' : ' : les supports se font ensuite dans votre slicer.')
+    : L.max ? 'Trop pour le plateau : ' + pl(L.max, 'exemplaire tient', 'exemplaires tiennent') + ' au plus à cette taille.' : 'Un seul exemplaire dépasse déjà du plateau.';
+}
+$('expCopies').addEventListener('input', renderCopies);
+
 async function exportSTL() {
   const it = shownItem();
   if (!it || !it.data || it.editing) return;
@@ -3528,19 +3730,21 @@ async function exportSTL() {
   const sx = supExport(it);
   if (sx) {
     // avec les supports : la figurine penchée sur son radeau, prête à imprimer telle quelle (socle à part : second fichier)
-    await saveBlob(stlBlob(sx.fig, 1, title + ' supports'), exportFileName(it, sx.base ? 'figurine' : '') + ' - supports.stl', 'Modèle STL avec supports', 'model/stl', 'stl');
-    if (sx.base) await saveBlob(stlBlob([sx.base], 1, title + ' socle'), exportFileName(it, 'socle') + '.stl', 'Socle STL', 'model/stl', 'stl');
+    const n = copiesWanted(), cs = n > 1 ? ' - ' + n + ' copies' : '';
+    await saveBlob(stlBlob(gridCopies(sx.fig, n, 1), 1, title + ' supports'), exportFileName(it, sx.base ? 'figurine' : '') + ' - supports' + cs + '.stl', 'Modèle STL avec supports', 'model/stl', 'stl');
+    if (sx.base) await saveBlob(stlBlob(gridCopies([sx.base], n, 1), 1, title + ' socle'), exportFileName(it, 'socle') + cs + '.stl', 'Socle STL', 'model/stl', 'stl');
     return;
   }
   const sp = splitBase(it);
+  const n = copiesWanted(), cs = n > 1 ? ' - ' + n + ' copies' : '';
   if (!sp) {
-    saveBlob(stlBlob([{ pos: it.data.pos, idx: it.data.idx }, ...rods], s, title), exportFileName(it) + '.stl', 'Modèle STL', 'model/stl', 'stl');
+    saveBlob(stlBlob(gridCopies([{ pos: it.data.pos, idx: it.data.idx }, ...rods], n, s), s, title), exportFileName(it) + cs + '.stl', 'Modèle STL', 'model/stl', 'stl');
     return;
   }
   // deux fichiers : la figurine posée au sol (bout des tenons), puis le socle
   for (const r of rods) r.dy = sp.fig.dy;
-  await saveBlob(stlBlob([sp.fig, ...rods], s, title), exportFileName(it, 'figurine') + '.stl', 'Figurine STL', 'model/stl', 'stl');
-  await saveBlob(stlBlob([sp.base], s, title + ' socle'), exportFileName(it, 'socle') + '.stl', 'Socle STL', 'model/stl', 'stl');
+  await saveBlob(stlBlob(gridCopies([sp.fig, ...rods], n, s), s, title), exportFileName(it, 'figurine') + cs + '.stl', 'Figurine STL', 'model/stl', 'stl');
+  await saveBlob(stlBlob(gridCopies([sp.base], n, s), s, title + ' socle'), exportFileName(it, 'socle') + cs + '.stl', 'Socle STL', 'model/stl', 'stl');
 }
 $('stlBtn').addEventListener('click', exportSTL);
 
@@ -3596,6 +3800,14 @@ function export3MF() {
     groups = [fig.map((m, k) => k), [fig.length]];
     names = [baseName(it.name), 'Socle ' + baseLabel(it.edit.base)];
   }
+  const n = copiesWanted();
+  if (n > 1) {
+    // chaque exemplaire devient un objet à part (ou ses groupes, recopiés), décalé en grille sur le plateau
+    const per = parts.length, g0 = groups || [parts.map((m, k) => k)], n0 = names || [baseName(it.name)];
+    parts = gridCopies(parts, n, scale3);
+    groups = []; names = [];
+    for (let c = 0; c < n; c++) g0.forEach((g, k) => { groups.push(g.map(i => i + c * per)); names.push(n0[k] + ' ' + (c + 1)); });
+  }
   const label = $('mfBtn').querySelector('span');
   it.exporting = true;
   label.textContent = 'Préparation du 3MF…';
@@ -3610,7 +3822,7 @@ function export3MF() {
     w.postMessage({ op: 'export3mf', parts, scale: scale3, title: baseName(it.name), groups, names }, parts.flatMap(p => p.col ? [p.pos.buffer, p.idx.buffer, p.col.buffer] : [p.pos.buffer, p.idx.buffer]));
   });
   ready.catch(() => {});
-  saveBlob(ready, exportFileName(it) + (sx ? ' - supports' : '') + '.3mf', 'Modèle 3MF', 'model/3mf', '3mf');
+  saveBlob(ready, exportFileName(it) + (sx ? ' - supports' : '') + (n > 1 ? ' - ' + n + ' copies' : '') + '.3mf', 'Modèle 3MF', 'model/3mf', '3mf');
 }
 $('mfBtn').addEventListener('click', export3MF);
 
@@ -3622,6 +3834,7 @@ $('mfBtn').addEventListener('click', export3MF);
 const supMat = new THREE.MeshStandardMaterial({ color: '#8FB4F0', roughness: 0.5, metalness: 0, flatShading: true });
 // points restés sans support : rouge = îlot qui manquerait, orange = surplomb, simple défaut de surface
 const supFailMat = new THREE.MeshBasicMaterial({ color: '#FFFFFF', depthTest: false, transparent: true, opacity: 0.95 });
+const supCupMat = new THREE.MeshBasicMaterial({ color: '#BF5AF2', depthTest: false, transparent: true, opacity: 0.95 });
 const SUP_FAIL_COL = [new THREE.Color('#FF9F0A'), new THREE.Color('#FF3B30')];
 const supHoleMat = new THREE.MeshBasicMaterial({ color: '#1C1C22' });
 const supOverMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -3756,7 +3969,7 @@ function supDispose() {
 function supClear() {
   if (!supView) return;
   scene.remove(supView.mesh); supView.mesh.geometry.dispose();
-  if (supView.fails) { scene.remove(supView.fails); supView.fails.geometry.dispose(); }
+  if (supView.fails) { scene.remove(supView.fails); supView.fails.traverse(o => o.geometry && o.geometry.dispose()); }
   if (supView.holes) { scene.remove(supView.holes); supView.holes.userData.geo.dispose(); }
   supView = null;
   shadowSig = '';
@@ -3786,6 +3999,16 @@ function supRender() {
     }
     fails.raycast = () => {};
     scene.add(fails);
+  }
+  // ventouses : un anneau violet là où le creux est le plus large
+  const cupList = (r.stats && r.stats.cups) || [];
+  if (cupList.length) {
+    const g2 = new THREE.TorusGeometry(1, 0.18, 8, 28).rotateX(Math.PI / 2);
+    const cm = new THREE.InstancedMesh(g2, supCupMat, cupList.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), at = new THREE.Vector3();
+    cupList.forEach((c, i) => { const rr = Math.max(0.8, Math.sqrt(c.area / Math.PI)); cm.setMatrixAt(i, m.compose(at.set(...c.at), q, sc.set(rr, rr, rr))); });
+    cm.renderOrder = 6; cm.raycast = () => {};
+    if (fails) fails.add(cm); else { fails = cm; scene.add(fails); }
   }
   // trous d'évacuation : un disque sombre à l'entrée de chaque trou (la figurine affichée n'est pas percée)
   let holes = null;
@@ -4038,6 +4261,8 @@ function renderSupUI() {
   if (st.failsMinor) lines.push(['warn', pl(st.failsMinor, 'point de surplomb', 'points de surplomb') + ' sans support, en orange : la surface tient déjà par ses bords, elle sera au pire un peu granuleuse. À reprendre seulement sur une partie visible.']);
   if (st.branched || st.bridges) lines.push(['info', [st.branched ? pl(st.branched, 'pointe rattachée', 'pointes rattachées') + ' en biais à une colonne voisine' : '', st.bridges ? pl(st.bridges, 'petit pont', 'petits ponts') + ' vers la partie juste en dessous, faute de place pour une colonne' : ''].filter(Boolean).join(' et ') + '.']);
   if (st.protHits) lines.push(['warn', pl(st.protHits, 'support touche', 'supports touchent') + ' la zone protégée : sans eux, ces points tomberaient. Changez l\'inclinaison pour les éviter.']);
+  const cups = st.cups || [];
+  if (cups.length) lines.push(['warn', '<strong>' + pl(cups.length, 'ventouse', 'ventouses') + '</strong>, en violet : un creux fermé côté plateau et ouvert vers la cuve (jusqu\'à ' + fmt(Math.max(...cups.map(c => c.area)), 0) + ' mm² à la fois). À chaque couche, il colle au film et tire sur la pièce. Percez-y un trou côté plateau, évidez, ou changez l\'inclinaison.']);
   if (st.onModel) lines.push(['info', pl(st.onModel, 'support posé', 'supports posés') + ' sur la figurine elle-même, faute de passage : une petite marque à poncer.']);
   const ho = st.hollow;
   if (ho) {
@@ -4056,6 +4281,52 @@ function renderSupUI() {
   const l50 = Math.ceil(top / 0.05), l30 = Math.ceil(top / 0.03);
   lines.push(['info', 'Supports et radeau : ' + ml(S.res.vol / 1000) + ' de résine. Hauteur d\'impression : ' + fmt(top, 0) + ' mm, soit ' + fmtInt(l50) + ' couches de 50 µm (environ ' + dur(l50) + ') ou ' + fmtInt(l30) + ' de 30 µm (environ ' + dur(l30) + ').']);
   rep.innerHTML = lines.map(([c, h]) => '<p' + (c ? ' class="' + c + '"' : '') + '>' + h + '</p>').join('');
+  // Liste des points sans support (comme la détection d'îlots de SatelLite) : rouges d'abord, puis du plus bas
+  // au plus haut, car un manque près du plateau gâche toute la suite. Un clic centre la vue sur le point.
+  const F = S.res.fails, nf = F.length / 4;
+  if (nf || cups.length) {
+    const list = [];
+    for (let i = 0; i < nf; i++) list.push(i);
+    list.sort((a, b) => (F[b * 4 + 3] > 0) - (F[a * 4 + 3] > 0) || F[a * 4 + 1] - F[b * 4 + 1]);
+    const box = document.createElement('div');
+    box.className = 'faillist';
+    const head = document.createElement('p');
+    head.className = 'foot tight';
+    head.textContent = 'À vérifier, du plus grave au plus haut : un clic centre la vue dessus.';
+    box.append(head);
+    const ul = document.createElement('div');
+    ul.className = 'fails';
+    for (const c of cups.slice(0, 8)) {
+      const bt = document.createElement('button');
+      bt.type = 'button'; bt.className = 'failrow cup';
+      bt.innerHTML = '<i></i>Ventouse <span>' + fmt(c.area, 0) + ' mm², à ' + fmt(c.at[1], 1) + ' mm du plateau</span>';
+      bt.addEventListener('click', () => focusPoint(new THREE.Vector3(...c.at), Math.max(8, Math.sqrt(c.area) * 2)));
+      ul.append(bt);
+    }
+    for (const i of list.slice(0, 24)) {
+      const grave = F[i * 4 + 3] > 0, y = F[i * 4 + 1];
+      const bt = document.createElement('button');
+      bt.type = 'button'; bt.className = 'failrow' + (grave ? ' bad' : ' warn');
+      bt.innerHTML = '<i></i>' + (grave ? 'Îlot' : 'Surplomb') + ' <span>à ' + fmt(y, 1) + ' mm du plateau</span>';
+      bt.addEventListener('click', () => focusPoint(new THREE.Vector3(F[i * 4], F[i * 4 + 1], F[i * 4 + 2]), grave ? 7 : 9));
+      ul.append(bt);
+    }
+    box.append(ul);
+    if (nf > 24) { const m = document.createElement('p'); m.className = 'foot tight'; m.textContent = 'Et ' + pl(nf - 24, 'autre point', 'autres points') + ', plus haut ou moins graves.'; box.append(m); }
+    rep.append(box);
+  }
+  renderCopies();
+}
+// Centre la vue sur un point (un îlot, un surplomb) et s'en approche, sans changer d'angle.
+function focusPoint(p, r = 8, ms = 600) {
+  const fromT = controls.target.clone(), fromP = camera.position.clone();
+  const dir = fromP.clone().sub(fromT).normalize();
+  let dist = fromP.distanceTo(fromT);
+  if (!realSize) dist = Math.max(r / Math.sin(THREE.MathUtils.degToRad(persp.fov) / 2), persp.near * 4);
+  const toP = p.clone().addScaledVector(dir, dist);
+  target.copy(p);
+  if (ms <= 0 || reduceMotion.matches) { controls.target.copy(p); camera.position.copy(toP); controls.update(); return; }
+  tween('cam', ms, (t) => { controls.target.lerpVectors(fromT, p, t); camera.position.lerpVectors(fromP, toP, t); controls.update(); }, easeInOut);
 }
 $('supGo').addEventListener('click', () => { const it = shownItem(); if (!it) return; const S = supState(it); supRun(it, !S.res && !S.manual); });
 $('supShow').addEventListener('click', () => { const it = shownItem(); if (!it || !it.sup) return; it.sup.show = !it.sup.show; if (!it.sup.show && supTool) setSupTool(null); renderSupUI(); frame(currentDir(), 450, easeOut); });

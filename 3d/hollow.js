@@ -593,3 +593,114 @@ export function drillHoles(outer, shell, Grid, opt) {
   for (let i = Vo; i < Vo + Vi; i++) inner[i] = 1;
   return { pos, idx: new Uint32Array(outIdx), inner, holes, undrained, Vo };
 }
+
+// ---------- Ventouses ----------
+// Une cavité fermée côté plateau et ouverte vers la cuve fait ventouse : à chaque couche, la résine piégée
+// dans le creux colle au film et tire sur la pièce. On remonte les couches depuis le plateau (y vers le haut)
+// en suivant les zones vides de chaque couche ; une zone vide qui ne rejoint l'extérieur ni par le côté ni par
+// les couches déjà imprimées est une ventouse à cette couche. Rend les ventouses avec leur pire surface, leur
+// volume et le point où elles sont les plus larges (même repère que les positions reçues).
+export function findCups(pos, idx, opt = {}) {
+  const T = idx.length / 3;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+  }
+  let h = opt.h || 0.35;
+  const maxVox = opt.maxVox || 5e6;
+  const dims = () => [Math.ceil((x1 - x0) / h) + 4, Math.ceil((y1 - y0) / h) + 3, Math.ceil((z1 - z0) / h) + 4];
+  let [nx, ny, nz] = dims();
+  while (nx * ny * nz > maxVox) { h *= 1.08; [nx, ny, nz] = dims(); }
+  const gx = x0 - 2 * h, gy = y0 - 1.5 * h, gz = z0 - 2 * h;
+  const cols = nx * nz;
+  // matière : croisements de chaque colonne verticale avec les triangles, pair / impair
+  const jx = 0.5 + 0.000173, jz = 0.5 + 0.000291;
+  const lists = new Array(cols);
+  for (let t = 0; t < T; t++) {
+    const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
+    const ax = pos[a], az = pos[a + 2], bx = pos[b], bz = pos[b + 2], cx = pos[c], cz = pos[c + 2];
+    const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - gx) / h - jx)), i1 = Math.min(nx - 1, Math.floor((Math.max(ax, bx, cx) - gx) / h - jx));
+    const k0 = Math.max(0, Math.ceil((Math.min(az, bz, cz) - gz) / h - jz)), k1 = Math.min(nz - 1, Math.floor((Math.max(az, bz, cz) - gz) / h - jz));
+    for (let i = i0; i <= i1; i++) {
+      const px = gx + (i + jx) * h;
+      for (let k = k0; k <= k1; k++) {
+        const pz = gz + (k + jz) * h;
+        const w0 = (bx - ax) * (pz - az) - (bz - az) * (px - ax);
+        const w1 = (cx - bx) * (pz - bz) - (cz - bz) * (px - bx);
+        const w2 = (ax - cx) * (pz - cz) - (az - cz) * (px - cx);
+        if (!((w0 >= 0 && w1 >= 0 && w2 >= 0) || (w0 <= 0 && w1 <= 0 && w2 <= 0))) continue;
+        const s = w0 + w1 + w2;
+        if (Math.abs(s) < 1e-30) continue;
+        const y = (w1 * pos[a + 1] + w2 * pos[b + 1] + w0 * pos[c + 1]) / s;
+        const ci = i * nz + k;
+        (lists[ci] || (lists[ci] = [])).push(y);
+      }
+    }
+  }
+  const solid = new Uint8Array(cols * ny);          // index : j * cols + ci, une couche après l'autre
+  for (let ci = 0; ci < cols; ci++) {
+    const L = lists[ci];
+    if (!L) continue;
+    L.sort((p, q) => p - q);
+    let o = 0, inside = 0;
+    for (let j = 0; j < ny; j++) {
+      const yc = gy + (j + 0.5) * h;
+      while (o < L.length && L[o] < yc) { inside ^= 1; o++; }
+      if (inside) solid[j * cols + ci] = 1;
+    }
+  }
+  // zones vides : union-find sur les cases, couche par couche
+  const par = new Int32Array(cols * 2).fill(-1);    // deux couches : la précédente et la courante
+  const P = [];                                     // parents globaux des zones
+  const vent = [];
+  const stat = new Map();
+  const find = (a) => { while (P[a] !== a) { P[a] = P[P[a]]; a = P[a]; } return a; };
+  const union = (a, b) => {
+    a = find(a); b = find(b);
+    if (a === b) return a;
+    if (a > b) { const t = a; a = b; b = t; }
+    P[b] = a; vent[a] = vent[a] || vent[b];
+    const sa = stat.get(a), sb = stat.get(b);
+    if (sb) { if (!sa) stat.set(a, sb); else { sa.vol += sb.vol; if (sb.max > sa.max) { sa.max = sb.max; sa.at = sb.at; } } stat.delete(b); }
+    return a;
+  };
+  const lab = [new Int32Array(cols).fill(-1), new Int32Array(cols).fill(-1)];
+  const area = new Map(), sx = new Map(), sz = new Map();
+  for (let j = 0; j < ny; j++) {
+    const cur = lab[j & 1], prev = lab[(j + 1) & 1];
+    cur.fill(-1);
+    const base = j * cols;
+    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+      const ci = i * nz + k;
+      if (solid[base + ci]) continue;
+      let r = -1;
+      if (i > 0 && cur[ci - nz] >= 0) r = cur[ci - nz];
+      if (k > 0 && cur[ci - 1] >= 0) r = r < 0 ? cur[ci - 1] : union(r, cur[ci - 1]);
+      if (j > 0 && prev[ci] >= 0) r = r < 0 ? prev[ci] : union(r, prev[ci]);
+      if (r < 0) { r = P.length; P.push(r); vent.push(false); }
+      cur[ci] = r;
+      if (i === 0 || k === 0 || i === nx - 1 || k === nz - 1 || j === 0) vent[find(r)] = true;
+    }
+    // cases vides de cette couche qui ne mènent pas dehors : ventouse à cette couche
+    area.clear(); sx.clear(); sz.clear();
+    for (let ci = 0; ci < cols; ci++) {
+      const r = cur[ci];
+      if (r < 0) continue;
+      const R = find(r);
+      if (vent[R]) continue;
+      area.set(R, (area.get(R) || 0) + 1);
+      sx.set(R, (sx.get(R) || 0) + Math.floor(ci / nz)); sz.set(R, (sz.get(R) || 0) + ci % nz);
+    }
+    for (const [R, n] of area) {
+      const a = n * h * h;
+      let st = stat.get(R);
+      if (!st) { st = { max: 0, vol: 0, at: null, from: j }; stat.set(R, st); }
+      st.vol += a * h;
+      if (a > st.max) { st.max = a; st.at = [gx + (sx.get(R) / n + 0.5) * h, gy + (j + 0.5) * h, gz + (sz.get(R) / n + 0.5) * h]; }
+    }
+  }
+  const minA = opt.minArea || 2, minV = opt.minVol || 3;
+  return [...stat.values()].filter(s => s.max >= minA && s.vol >= minV).sort((a, b) => b.vol - a.vol)
+    .map(s => ({ area: +s.max.toFixed(1), vol: +s.vol.toFixed(1), at: s.at }));
+}

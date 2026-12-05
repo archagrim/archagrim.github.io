@@ -1076,6 +1076,49 @@ export function baseMesh(o) {
       tri.push(W0[i], W1[j], W1[i], W0[i], W0[j], W1[j]);
       tri.push(cm, Mc[i], Mc[j]);
     }
+  } else if (o.engr && o.engr.shapes.length && o.SU) {
+    // texte gravé : dessous percé des lettres, paroi de chaque contour, fond des lettres 0,6 mm plus haut
+    const E = o.engr, yd = y0 + E.d;
+    const W = (u, v) => [o.cx + u * ca - v * sa, o.cz + u * sa + v * ca];
+    const loopIds = (L, y) => { const r = []; for (let i = 0; i < L.length; i += 2) { const [x, z] = W(L[i], L[i + 1]); r.push(add(x, y, z)); } return r; };
+    const P2s = (ids) => ids.map(id => new P2(out[id * 3], out[id * 3 + 2]));
+    const face = (contourIds, holeIds, down) => {
+      const ids = contourIds.concat(...holeIds);
+      let faces;
+      try { faces = o.SU.triangulateShape(P2s(contourIds), holeIds.map(P2s)); } catch (e) { return; }
+      for (const [a, b, c] of faces) {
+        const A = ids[a] * 3, B = ids[b] * 3, C = ids[c] * 3;
+        const ny = (out[B + 2] - out[A + 2]) * (out[C] - out[A]) - (out[B] - out[A]) * (out[C + 2] - out[A + 2]);
+        if (Math.abs(ny) < 1e-12) continue;          // triangle plat (points alignés) : il n'apporte rien et laisserait des arêtes seules
+        if ((ny >= 0) !== down) tri.push(ids[a], ids[b], ids[c]); else tri.push(ids[a], ids[c], ids[b]);
+      }
+    };
+    const sArea = (L) => { let s2 = 0; for (let i = 0; i < L.length; i += 2) { const j = (i + 2) % L.length; s2 += L[i] * L[j + 1] - L[j] * L[i + 1]; } return s2; };
+    // paroi d'un contour ; « into » : la cavité est à l'intérieur de la boucle (lettre) ou à l'extérieur (îlot d'un « o »)
+    const wall = (L, into) => {
+      const lo = loopIds(L, y0), hi = loopIds(L, yd), n = lo.length, ccw = sArea(L) > 0;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        const ex = out[lo[j] * 3] - out[lo[i] * 3], ez = out[lo[j] * 3 + 2] - out[lo[i] * 3 + 2];
+        // normale voulue (dans le plan) : vers la cavité
+        let nx = -ez, nz = ex;                                   // à gauche de l'arête
+        const det = ca * ca + sa * sa;                           // rotation : sens de parcours conservé
+        if ((ccw === into) !== (det > 0)) { nx = -nx; nz = -nz; }
+        // triangle (lo i, lo j, hi j) : normale = (lo_j - lo_i) × (hi_j - lo_i)
+        const ux = ex, uz = ez, vx = out[hi[j] * 3] - out[lo[i] * 3], vy = yd - y0, vz = out[hi[j] * 3 + 2] - out[lo[i] * 3 + 2];
+        const tx = 0 * vz - uz * vy, tz = ux * vy - 0 * vx;
+        if (tx * nx + tz * nz >= 0) tri.push(lo[i], lo[j], hi[j], lo[i], hi[j], hi[i]);
+        else tri.push(lo[i], hi[j], lo[j], lo[i], hi[i], hi[j]);
+      }
+    };
+    const holes = [];
+    for (const sh of E.shapes) {
+      holes.push(loopIds(sh.outer, y0));
+      wall(sh.outer, true);
+      for (const hl of sh.holes) { wall(hl, false); face(loopIds(hl, y0), [], true); }  // îlot d'une lettre : reste au niveau du dessous
+      face(loopIds(sh.outer, yd), sh.holes.map(hl => loopIds(hl, yd)), true);           // fond de la lettre, tourné vers le bas
+    }
+    face(Bc, holes, true);                                                                // dessous percé des lettres
   } else {
     const cb = add(o.cx, y0, o.cz);
     for (let i = 0; i < N; i++) { const j = (i + 1) % N; tri.push(cb, Bc[i], Bc[j]); }                     // dessous
@@ -1196,6 +1239,7 @@ export async function editModel(pos, idx, opts) {
       }
       pegCount = P.pegs.length; pegD = P.d;
     }
+    if (geo.engr && !geo.SU) geo.SU = (await import('./lib/three.module.js')).ShapeUtils;
     const bm = baseMesh(geo);
     baseFrom = pos.length / 3;
     baseTri = idx.length;

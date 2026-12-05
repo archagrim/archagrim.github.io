@@ -15,7 +15,7 @@
 // Les supports voisins se rejoignent en branches pour faire moins de colonnes, et les grandes colonnes
 // sont reliées entre elles par des croisillons.
 
-import { hollowShell, drillHoles } from './hollow.js';
+import { hollowShell, drillHoles, findCups } from './hollow.js';
 import earcut from './lib/earcut.js';
 
 export const PRESETS = {
@@ -1067,6 +1067,9 @@ export function computeSupports(M, opt) {
   }
   const r = makeSupports(Mx, X, prm, protect, opt.adds, opt.dels, ex);
   if (hollow) r.stats.hollow = hollow;
+  // ventouses de la figurine dans cette position (même clé que le repère : inclinaison, échelle, perçage)
+  if (!cache.cups || cache.cups.key !== key) cache.cups = { key, list: findCups(X.P, Mx.idx, { h: 0.35 }) };
+  r.stats.cups = cache.cups.list;
   return { ...r, tilt, az, ty: X.ty, frame: X, model: extra ? { pos: extra.model.pos, idx: extra.model.idx } : null, holes: holesP };
 }
 export { prepare };

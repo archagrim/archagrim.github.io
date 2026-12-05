@@ -1,5 +1,5 @@
 // Atelier 3D hors ligne : la page, le lecteur de fichiers et three.js restent disponibles sans connexion.
-const CACHE = "atelier-3d-v33";
+const CACHE = "atelier-3d-v34";
 const FILES = [
   "./", "./index.html", "./manifest.webmanifest", "./parser.js", "./formats.js", "./cut.js", "./sculpt.js", "./supports.js",
   "./hollow.js",
