@@ -8,6 +8,7 @@ Mes sites et applications, publiés avec GitHub Pages.
 | `adc/` | https://archagrim.github.io/adc/ | ADC Lab : analyse automatique de mes parties classées (morts, lane, objectifs, sessions). |
 | `3d/` | https://archagrim.github.io/3d/ | Atelier 3D : visionneuse de fichiers 3D (3MF, STL, OBJ, PLY, GLB, FBX, DAE…) en taille réelle (dimensions, échelle par socle, volume de résine). Les fichiers sont lus sur l'ordinateur, rien n'est envoyé en ligne. |
 | `desktop/` | [Atelier3D-setup.exe](https://github.com/archagrim/archagrim.github.io/releases/latest/download/Atelier3D-setup.exe) | Atelier 3D en programme Windows : la même page que `3d/`, emballée avec Tauri. |
+| `godet/` | https://archagrim.github.io/godet/ | Godet : pipette de couleurs pour figurines (photo → peintures Vallejo, AK, Citadel, Army Painter), collection de pots, mélanges en gouttes. Tout reste sur l'appareil. |
 | `patron/` | https://archagrim.github.io/patron/ | L'Œil du Patron : jeu de surveillance de bureau, avec comptes (identifiant + mot de passe), classement par difficulté et mode duo en ligne (Supabase). |
 
 ## Installer le Codex sur le téléphone
@@ -70,6 +71,17 @@ Chaque nouveau site peut avoir son propre dossier ici et sera publié à `https:
 - Fabrication : `.github/workflows/atelier-3d-windows.yml` compile le programme sur une machine Windows de GitHub à chaque modification de `3d/` ou `desktop/` (et à la demande depuis l'onglet **Actions**), puis publie `Atelier3D-setup.exe` dans les **Releases** sous le nom `atelier-3d-v1.0.N` ; les 5 dernières versions sont gardées.
 - `desktop/src-tauri/src/main.rs` : commandes du programme (lire un dossier ou un fichier, choisir un dossier, enregistrer, ouvrir un lien, fichiers reçus au lancement). Dans la page, `desktop` (en tête du script de `3d/index.html`) remplace l'accès aux fichiers du navigateur par ces commandes.
 - Fabriquer sur un PC : `cd desktop`, `npm ci`, `npx tauri build` (Rust et Node requis).
+
+## Godet
+
+- **Installer** : Android → ouvre https://archagrim.github.io/godet/ dans Chrome → bouton **Installer** en haut (ou menu ⋮ → **Installer l'application**) ; iPhone → Safari → Partager → **Sur l'écran d'accueil** ; PC → Chrome ou Edge → icône d'installation dans la barre d'adresse.
+- **Partager une photo vers Godet** (Android, app installée) : dans la galerie, Partager → **Godet**. Le manifeste déclare un `share_target` ; `sw.js` reçoit la photo, la range dans le cache `godet-share` et ouvre `./?shared=1`, où la page la reprend. Sur PC : clic droit sur une image → **Ouvrir avec** → Godet (`file_handlers` + `launchQueue`).
+- **Atelier** : pipette avec loupe (moyenne sur 1 à 15 px, en lumière linéaire), **Zone** (lasso puis k-moyennes en Lab : 3 à 6 couleurs nommées ombre profonde, ombre, base, lumière, rehaut, reflet ; une teinte trop éloignée de la base devient « Autre teinte »), **Blancs** (balance des blancs sur une zone neutre), déplacer et zoomer (pincer, molette, double appui). Les couleurs sont regroupées par zones renommables, annulation (Ctrl+Z), raccourcis P, Z, H, W.
+- **Correspondances** : CIEDE2000 contre `godet/paints.json` (2 940 pots Vallejo, AK, Citadel, Army Painter, base ouverte [miniature-paints](https://github.com/Arcturus5404/miniature-paints), licence MIT ; métallisés Game Color corrigés à la main, leurs valeurs d'origine étant fausses). Codes HEX, RGB, HSB, HSL, CMJN, Lab ; trio ombre / base / lumière.
+- **Mélanges** : à partir des pots cochés dans **Collection**, recettes en gouttes (jusqu'à 3 peintures, 6 à 12 gouttes) calculées dans un Web Worker avec un modèle pigmentaire Kubelka-Munk (spectres de base de [spectral.js](https://github.com/rvanwijnen/spectral.js), licence MIT ; concentration = gouttes × √luminance). **Calibrer un pot** remplace la teinte d'un pot par une couleur prélevée sur une photo de mes propres pots. **Pour peindre cette figurine** liste les pots qui manquent.
+- **Données** : `localStorage` (clés `godet.*` : collection, réglages, calibrages) et IndexedDB (`godet`, figurines avec leur photo) ; rien n'est envoyé en ligne. Réglages → **Copier ma collection** / **Coller une sauvegarde** pour passer la collection d'un appareil à l'autre.
+- **Hors ligne** : `godet/sw.js`, réseau d'abord puis cache `godet-v1` (changer le numéro si la liste des fichiers change). Police Archivo embarquée (`godet/fonts/`, licence OFL).
+- Même page que la version publiée sur claude.ai (qui, elle, synchronise avec le compte claude.ai) ; ici sans synchronisation.
 
 ## L'Œil du Patron
 
