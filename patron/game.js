@@ -1,5 +1,7 @@
 // L'Œil du Patron — logique du jeu, plan 2D et interface.
 // La maquette 3D (office3d.js) est chargée à part : si elle ne peut pas démarrer, le jeu reste jouable en plan 2D.
+// Deux éditions partagent ce code : « top » (vue du dessus : maquette 3D + plan 2D) et « fps » (V2, vue du patron).
+const EDITION = window.PATRON_EDITION === 'fps' ? 'fps' : 'top';
 let createOffice3D = null;
 try { ({ createOffice3D } = await import('./office3d.js')); } catch (e) { console.warn('Vue 3D indisponible :', e); }
 (()=>{
@@ -680,13 +682,17 @@ function cancelPlacement(){
 // ================= Entrées =================
 const keys=new Set();
 const mouse={x:640,y:300,in:false,type:'mouse',cx:0,cy:0,sx:0,sy:0};
+// vue à la première personne : cap et hauteur du regard (la souris capturée les pilote)
+const FPS={yaw:0,pitch:-.12,locked:false,bob:0,ph:0};
 addEventListener('keydown',e=>{
   if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
   if(e.code==='Space'&&!e.repeat)doShout();
   if(e.code==='Escape')cancelPlacement();
-  if(e.code==='Digit2'||e.code==='Numpad2')setView('2d');
-  if(e.code==='Digit3'||e.code==='Numpad3')setView('3d');
+  if(EDITION==='top'){
+    if(e.code==='Digit2'||e.code==='Numpad2')setView('2d');
+    if(e.code==='Digit3'||e.code==='Numpad3')setView('3d');
+  }
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -694,7 +700,9 @@ addEventListener('blur',()=>keys.clear());
 let drag=null;
 // position du pointeur -> point du plan (rayon lancé sur le sol en 3D)
 function toLogical(ev){
-  const r=wrap.getBoundingClientRect(),px=ev.clientX-r.left,py=ev.clientY-r.top;mouse.sx=px;mouse.sy=py;
+  const r=wrap.getBoundingClientRect(),px=ev.clientX-r.left,py=ev.clientY-r.top;
+  if(VIEW==='fps'&&O3){if(FPS.locked)return{x:mouse.x,y:mouse.y};mouse.sx=px;mouse.sy=py;const p=O3.pick(px,py);return p||{x:mouse.x,y:mouse.y};}
+  mouse.sx=px;mouse.sy=py;
   if(VIEW==='3d'&&O3){const p=O3.pick(px,py);return p||{x:mouse.x,y:mouse.y};}
   return{x:(px-view.ox)/view.s,y:(py-view.oy)/view.s};
 }
@@ -720,7 +728,12 @@ function updBoss(dt){
   if(keys.has('KeyS')||keys.has('ArrowDown'))my++;
   if(keys.has('KeyA')||keys.has('ArrowLeft'))mx--;
   if(keys.has('KeyD')||keys.has('ArrowRight'))mx++;
-  if(mx||my){const l=Math.hypot(mx,my);mx/=l;my/=l;if(VIEW==='3d'&&O3)[mx,my]=O3.inputDir(mx,my);G.touchT=null;}
+  if(mx||my){
+    const l=Math.hypot(mx,my);mx/=l;my/=l;
+    if(VIEW==='fps'&&O3){const c=Math.cos(FPS.yaw),sn=Math.sin(FPS.yaw);[mx,my]=[-mx*sn-my*c,mx*c-my*sn];} // Z avance, Q/D en pas de côté
+    else if(VIEW==='3d'&&O3)[mx,my]=O3.inputDir(mx,my);
+    G.touchT=null;
+  }
   else if(G.touchT){
     const dx=G.touchT.x-b.x,dy=G.touchT.y-b.y,d=Math.hypot(dx,dy);
     if(d>8){mx=dx/d;my=dy/d;}else if(!G.touchHold)G.touchT=null;
@@ -734,7 +747,8 @@ function updBoss(dt){
   let ta=null;
   if(mouse.in&&mouse.type==='mouse')ta=Math.atan2(mouse.y-b.y,mouse.x-b.x);
   else if(moving)ta=Math.atan2(my,mx);
-  if(ta!==null)b.a=lerpA(b.a,ta,22*dt);
+  if(VIEW==='fps'&&O3)b.a=Math.atan2(Math.sin(FPS.yaw),Math.cos(FPS.yaw));
+  else if(ta!==null)b.a=lerpA(b.a,ta,22*dt);
 }
 
 // ================= Boucle =================
@@ -769,6 +783,7 @@ function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,(now-last)/1000);last=now;
   try{
+    if(VIEW==='fps'&&O3)fpsPre(dt);
     if(!G.paused){if(NET.role==='guest'&&NET.started)guestUpdate(dt);else update(dt);}
     netTick(dt);
     render(now/1000);
@@ -779,16 +794,52 @@ function frame(now){
 const app=$('#app'),cv3=$('#c3'),labelsEl=$('#labels');
 let O3=null,VIEW='3d',TH={};
 try{if(createOffice3D)O3=createOffice3D({canvas:cv3,W,H,WALLS,FURN,CUBES,ZONES,SPOTS,rayDist});}catch(e){console.warn('Maquette 3D indisponible :',e);O3=null;}
-try{const v=localStorage.getItem('patron.view');if(v==='2d'||v==='3d')VIEW=v;}catch(_){}
+if(EDITION==='fps')VIEW='fps';
+else try{const v=localStorage.getItem('patron.view');if(v==='2d'||v==='3d')VIEW=v;}catch(_){}
 if(!O3)VIEW='2d';
 const view={s:1,dpr:1,ox:0,oy:0,w:1,h:1};
+const VIEW_TIPS={
+  '3d':'ZQSD pour marcher (par rapport à la vue), la souris dirige ton regard. Clic droit + glisser pour tourner, molette pour zoomer.',
+  '2d':'ZQSD pour marcher, la souris dirige ton regard. Touche 3 pour revenir à la maquette.',
+  fps:'Clique dans la vue pour regarder avec la souris. ZQSD pour marcher, A / E (Q / E en QWERTY) pour tourner, Échap libère la souris.',
+};
 function setView(v){
-  if(v==='3d'&&!O3){toast('La maquette 3D ne démarre pas sur cet appareil : tu joues sur le plan 2D.','bad');v='2d';}
-  VIEW=v;app.classList.toggle('view-3d',v==='3d');app.classList.toggle('view-2d',v==='2d');
+  if(EDITION==='top'&&v==='fps')return;           // la vue patron est réservée à la V2
+  if(EDITION==='fps'&&O3&&v!=='fps')v='fps';       // la V2 ne quitte la vue patron que si la 3D ne démarre pas
+  if((v==='3d'||v==='fps')&&!O3){toast('La maquette 3D ne démarre pas sur cet appareil : tu joues sur le plan 2D.','bad');v='2d';}
+  if(v==='fps'&&VIEW!=='fps'){const b=meB();FPS.yaw=b?b.a:-Math.PI/2;FPS.pitch=-.12;}
+  if(v!=='fps'&&document.pointerLockElement)document.exitPointerLock();
+  VIEW=v;for(const k of ['3d','2d','fps'])app.classList.toggle('view-'+k,v===k);
+  if(O3)O3.setMode(v);
   document.querySelectorAll('#viewSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  try{localStorage.setItem('patron.view',v);}catch(_){}
-  setTxt($('#toolTip'),v==='3d'?'ZQSD pour marcher (par rapport à la vue), la souris dirige ton regard. Clic droit + glisser pour tourner, molette pour zoomer.':'ZQSD pour marcher, la souris dirige ton regard. Touche 3 pour revenir à la maquette.');
+  if(EDITION==='top')try{localStorage.setItem('patron.view',v);}catch(_){}
+  setTxt($('#toolTip'),VIEW_TIPS[v]);
   resize();
+}
+// avant chaque image en vue patron : touches de rotation, balancement de la marche, cible du regard sous le viseur
+function fpsPre(dt){
+  const b=meB();if(!b)return;
+  if(!G.paused){if(keys.has('KeyQ'))FPS.yaw-=2.4*dt;if(keys.has('KeyE'))FPS.yaw+=2.4*dt;}
+  const moving=!G.paused&&['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>keys.has(k));
+  if(moving){FPS.ph+=dt*9;FPS.bob=Math.sin(FPS.ph*2)*.025;}else FPS.bob*=.85;
+  let tx=b.x+Math.cos(FPS.yaw)*300,ty=b.y+Math.sin(FPS.yaw)*300;
+  const p=O3.pick(view.w/2,view.h/2);
+  if(p){const d=Math.hypot(p.x-b.x,p.y-b.y);if(d>30&&d<900){tx=p.x;ty=p.y;}}
+  mouse.x=tx;mouse.y=ty;mouse.in=true;mouse.type='mouse';
+  if(FPS.locked){mouse.sx=view.w/2;mouse.sy=view.h/2;}
+}
+// ce que le patron voit vraiment : dans le champ de la vue et sans mur entre lui et le point
+function seenFPS(x,y){
+  const b=meB();if(!b)return true;
+  const dx=x-b.x,dy=y-b.y,d=Math.hypot(dx,dy);
+  if(d<20)return true;if(d>1150)return false;
+  return rayDist(b.x,b.y,dx/d,dy/d,d)>=d-16;
+}
+let fovKey='';
+function updFovMask(){
+  const b=meB();if(!b)return;
+  const half=bossObs(b,ME).half,hf=O3.hfov,w=Math.max(0,Math.round(view.w/2*(1-Math.tan(half)/Math.tan(hf/2))));
+  if(String(w)!==fovKey){fovKey=String(w);$('#fovL').style.width=w+'px';$('#fovR').style.width=w+'px';}
 }
 let PC={};
 function readTheme(){
@@ -800,7 +851,17 @@ function readTheme(){
 }
 function resize(){
   const r=wrap.getBoundingClientRect();view.w=r.width;view.h=r.height;view.dpr=Math.min(2,window.devicePixelRatio||1);
-  if(VIEW==='3d'&&O3){O3.resize(r.width,r.height,Math.min(1.5,view.dpr));return;}
+  if(VIEW!=='2d'&&O3){
+    O3.resize(r.width,r.height,Math.min(1.5,view.dpr));
+    if(VIEW!=='fps')return;
+    // vue patron : le plan sert de mini-carte en bas à gauche
+    const mw=Math.max(170,Math.min(300,r.width*.24)),ms=mw/W;
+    view.s=ms;view.ox=14;view.oy=Math.round(r.height-66-H*ms);
+    cv.style.width=Math.floor(W*ms)+'px';cv.style.height=Math.floor(H*ms)+'px';cv.style.left=view.ox+'px';cv.style.top=view.oy+'px';
+    cv.width=Math.round(W*ms*view.dpr);cv.height=Math.round(H*ms*view.dpr);
+    bg.width=cv.width;bg.height=cv.height;drawBG(ms*view.dpr);
+    return;
+  }
   const padT=66,padB=62,padX=18;
   const s=Math.max(.15,Math.min((r.width-2*padX)/W,(r.height-padT-padB)/H));
   view.s=s;view.ox=Math.round((r.width-W*s)/2);view.oy=Math.round(padT+Math.max(0,(r.height-padT-padB-H*s)/2));
@@ -811,7 +872,7 @@ function resize(){
 // position à l'écran (par rapport à la scène) d'un point du plan, h = hauteur en mètres
 const _pp={x:0,y:0,vis:true};
 function proj(x,y,h){
-  if(VIEW==='3d'&&O3)return O3.project(x,y,h,_pp);
+  if(VIEW!=='2d'&&O3)return O3.project(x,y,h,_pp);
   _pp.x=view.ox+x*view.s;_pp.y=view.oy+(y-h*15)*view.s;_pp.vis=true;return _pp;
 }
 const initials=n=>{const p=String(n||'?').trim().split(/\s+/);return (p.length>1?p[0][0]+p[1][0]:p[0].slice(0,2)).toUpperCase();};
@@ -1010,20 +1071,23 @@ function L(key,cls,html,x,y,h,dx=0,dy=0,style=''){
 }
 function renderLabels(t){
   LBF++;
-  const is3=VIEW==='3d'&&O3;
-  // pièces
-  for(const [z,x,dot,name] of [['L',330,'#d9776f','Open space A'],['R',980,'#8f72b5','Open space B']]){
+  const is3=VIEW!=='2d'&&O3,fps=VIEW==='fps'&&O3,see=(x,y)=>!fps||seenFPS(x,y);
+  // pièces (pas en vue patron : on y est)
+  if(!fps)for(const [z,x,dot,name] of [['L',330,'#d9776f','Open space A'],['R',980,'#8f72b5','Open space B']]){
     let n=0,wk=0;for(const e of G.emps)if(e.cube&&e.cube.zone===z){n++;if(e.state==='work')wk++;}
     L('room'+z,'tag',`<b><i class="dot" style="background:${dot}"></i>${name}</b><span>${wk} / ${n} au travail</span>`,x,442,0);
   }
-  const brk=G.emps.filter(isAway).length;
-  L('roomC','tag',`<b>Pause café</b><span>${brk?brk+' en pause':'personne'}</span>`,215,598,0);
-  L('roomM','tag','<b>Salle de réunion</b>',640,752,0);
-  L('roomB','tag','<b>Bureau du patron</b>',1150,500,0);
+  if(!fps){
+    const brk=G.emps.filter(isAway).length;
+    L('roomC','tag',`<b>Pause café</b><span>${brk?brk+' en pause':'personne'}</span>`,215,598,0);
+    L('roomM','tag','<b>Salle de réunion</b>',640,752,0);
+    L('roomB','tag','<b>Bureau du patron</b>',1150,500,0);
+  }
   // employés : étiquette de poste, bulle d'activité ou jauge
   G.emps.forEach((e,i)=>{
     if(!e.cube||!e.name)return;
     const gear=ORDER.filter(k=>e.prot[k]).map(k=>ITEMS[k].ic).join('');
+    if(!see(e.x,e.y)&&!see(e.cube.cx,e.cube.stripY))return;
     L('seat'+i,'seat'+(hoverE===e?' hov':''),`${esc(e.name)}${gear?`<i>${gear}</i>`:''}`,e.cube.cx,e.cube.stripY,0);
     const seated=seatedAt(e),h=seated?1.52:2.0;
     let ic=null,cls='bub';
@@ -1033,14 +1097,15 @@ function renderLabels(t){
   });
   // patrons, chefs, assistante
   B.forEach((b,i)=>{
+    if(fps&&(i===ME||!see(b.x,b.y)))return;
     if(is3)L('who'+i,'who',i===ME?'TOI':esc(NET.partner||'Associé'),b.x,b.y,2.28,0,0,`background:${i===ME?'#ee8a1e':'#3a86ff'}`);
     const tk=G.busy[i],st=tk&&tk.d.steps[tk.step];
     if(st){const p=clamp(tk.prog/st.h,0,1),q=Math.round(p*20)*5;
       L('busy'+i,'busy',`<span class="pie" style="background:conic-gradient(#2fbf6b ${q*3.6}deg,var(--line) 0)"><span style="background:var(--panel);border-radius:50%;width:16px;height:16px;display:grid;place-items:center">${tk.d.ic}</span></span>${q} %`,b.x,b.y,is3?2.75:2.4);}
   });
-  if(is3)G.chefs.forEach((c,i)=>{L('chef'+i,'who','Chef',c.x,c.y,2.2,0,0,'background:#6b2b3a');if(c.brk>0)L('chefb'+i,'bub','📱',c.x,c.y,2.55);});
+  if(is3)G.chefs.forEach((c,i)=>{if(!see(c.x,c.y))return;L('chef'+i,'who','Chef',c.x,c.y,2.2,0,0,'background:#6b2b3a');if(c.brk>0)L('chefb'+i,'bub','📱',c.x,c.y,2.55);});
   else G.chefs.forEach((c,i)=>{if(c.brk>0)L('chefb'+i,'bub','📱',c.x,c.y,1.9);});
-  if(G.assist){
+  if(G.assist&&see(904,552)){
     if(is3)L('asw','who','Assistante',904,552,1.75,0,0,'background:#8a5cf6');
     const tk=G.tasks.find(x=>x.d.assist);
     if(tk)L('asb','bub',tk.d.ic,904,552,is3?2.1:1.9);
@@ -1054,7 +1119,7 @@ function renderLabels(t){
   }
   // achats des employés
   for(const p of G.pops){
-    const e=p.e,I=ITEMS[p.k];if(!e.cube)continue;p.id=p.id||++uid;
+    const e=p.e,I=ITEMS[p.k];if(!e.cube||!see(e.cube.cx,e.cube.seat.y))continue;p.id=p.id||++uid;
     const al=p.t>2.4?Math.max(0,1-(p.t-2.4)/.6):1;
     const html=`${thumbS('g_'+p.k,I.ic)}<div><small>🛒 NOUVEL ACHAT</small><b>${esc(e.name)} · ${I.n}</b></div>`;
     if(is3)L('pop'+p.id,'pop',html,e.cube.cx,e.cube.seat.y,2.45,0,0,`opacity:${al.toFixed(2)}`);
@@ -1062,6 +1127,7 @@ function renderLabels(t){
   }
   // textes flottants
   for(const f of G.floats){
+    if(fps){const b=meB(),y0=f.y+22*f.t;if(!see(f.x,y0+34)||(b&&Math.hypot(f.x-b.x,y0+34-b.y)<70))continue;}
     f.id=f.id||++uid;const a=1-Math.max(0,(f.t-f.life*.6)/(f.life*.4)),st=`color:${f.col};opacity:${a.toFixed(2)}`;
     if(is3){const y0=f.y+22*f.t;L('f'+f.id,'flt',esc(f.txt),f.x,y0+34,2.15+f.t*.9,0,0,st);}
     else L('f'+f.id,'flt',esc(f.txt),f.x,f.y,0,0,0,st);
@@ -1069,13 +1135,14 @@ function renderLabels(t){
   for(const [k,o] of LB){if(o.f!==LBF){if(/^(f|pop)\d/.test(k)){o.el.remove();LB.delete(k);}else o.el.style.display='none';}}
 }
 function render(t){
-  if(VIEW==='3d'&&O3){
-    if(mouse.in&&mouse.type==='mouse'&&!drag){const p=O3.pick(mouse.sx,mouse.sy);if(p){mouse.x=p.x;mouse.y=p.y;}}
+  if(VIEW!=='2d'&&O3){
+    if(VIEW==='3d'&&mouse.in&&mouse.type==='mouse'&&!drag){const p=O3.pick(mouse.sx,mouse.sy);if(p){mouse.x=p.x;mouse.y=p.y;}}
     O3.frame(t,RS);
+    if(VIEW==='fps'){render2D(t);updFovMask();}
   }else render2D(t);
   renderLabels(t);
 }
-const RS={get G(){return G;},B,get ME(){return ME;},evActive,atDesk,get hoverE(){return hoverE;},mouse,placeValid:(x,y)=>placeValid(x,y),bossObs:()=>bossObs()};
+const RS={get fps(){return VIEW==='fps'?FPS:null;},get myObs(){const b=meB();return b?bossObs(b,ME):null;},get G(){return G;},B,get ME(){return ME;},evActive,atDesk,get hoverE(){return hoverE;},mouse,placeValid:(x,y)=>placeValid(x,y),bossObs:()=>bossObs()};
 
 // ================= Interface =================
 const thumbS=(id,ic)=>TH[id]?`<img src="${TH[id]}" alt="">`:`<span class="ph em">${ic}</span>`;
@@ -1118,6 +1185,7 @@ function hud(){
 let lastBan='';
 function renderBanners(){
   const lines=[];
+  if(VIEW==='fps'&&!FPS.locked&&G.started&&!G.over&&overlay.classList.contains('hidden'))lines.push(['#1c8f7e','🖱️ Clique dans la vue pour regarder avec la souris · ZQSD pour marcher · Échap libère la souris']);
   if(G.busy[ME])lines.push(['#b48cff','🤫 Tu es occupé : personne ne te voit… et ils le savent']);
   if(B.length>1&&G.busy[1-ME])lines.push(['#4f93ff',`📋 ${esc(NET.partner||'Ton associé')} est occupé(e) : un regard en moins`]);
   for(const ev of G.events)lines.push([ev.id==='ceo'?'#4fd38c':'#ff6b57',`${ev.txt} · <b>${Math.ceil(ev.left)} s</b>`]);
@@ -1191,16 +1259,17 @@ $('#emps').addEventListener('mouseleave',()=>{panelHover=null;});
 const _hp={x:0,y:0,vis:true};
 function findHover(){
   if(!mouse.in||mouse.type!=='mouse'||G.placing||drag)return null;
-  if(VIEW==='3d'&&O3){
-    let best=null,bd=30;
-    for(const e of G.emps){if(!e.cube)continue;const p=O3.project(e.x,e.y,seatedAt(e)?1.05:1.15,_hp);const d=Math.hypot(p.x-mouse.sx,p.y-mouse.sy);if(d<bd){bd=d;best=e;}}
+  if(VIEW!=='2d'&&O3){
+    let best=null,bd=VIEW==='fps'?46:30;
+    for(const e of G.emps){if(!e.cube||(VIEW==='fps'&&!seenFPS(e.x,e.y)))continue;const p=O3.project(e.x,e.y,seatedAt(e)?1.05:1.15,_hp);const d=Math.hypot(p.x-mouse.sx,p.y-mouse.sy);if(d<bd){bd=d;best=e;}}
     if(best)return best;
   }else{
     let best=null,bd=18;
     for(const e of G.emps){const d=Math.hypot(e.x-mouse.x,e.y-mouse.y);if(d<bd){bd=d;best=e;}}
     if(best)return best;
   }
-  for(const c of CUBES)if(c.emp&&mouse.x>=c.area.x&&mouse.x<=c.area.x+c.area.w&&mouse.y>=c.area.y&&mouse.y<=c.area.y+c.area.h)return c.emp;
+  if(VIEW==='fps')for(const c of CUBES)if(c.emp&&seenFPS(c.cx,c.stripY)&&mouse.x>=c.area.x&&mouse.x<=c.area.x+c.area.w&&mouse.y>=c.area.y&&mouse.y<=c.area.y+c.area.h)return c.emp;
+  if(VIEW!=='fps')for(const c of CUBES)if(c.emp&&mouse.x>=c.area.x&&mouse.x<=c.area.x+c.area.w&&mouse.y>=c.area.y&&mouse.y<=c.area.y+c.area.h)return c.emp;
   return null;
 }
 let lastTip='';
@@ -1216,7 +1285,7 @@ function updTip(){
   tip.hidden=false;
 }
 const overlay=$('#overlay'),card=$('#card');
-function showOverlay(html){card.innerHTML=html;overlay.classList.remove('hidden');card.scrollTop=0;}
+function showOverlay(html){if(document.pointerLockElement)document.exitPointerLock();card.innerHTML=html;overlay.classList.remove('hidden');card.scrollTop=0;}
 function hideOverlay(){overlay.classList.add('hidden');}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtPts=n=>String(Math.round(n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'’')+' pts';
@@ -1225,13 +1294,14 @@ function rulesHTML(){
   const m=M(),tp=Math.round(20*m.pen),qp=Math.round(45*m.pen);
   return `  <h2>Comment jouer</h2>
   <ul>
-    <li>Déplace-toi avec <kbd>ZQSD</kbd> / <kbd>WASD</kbd> ou les <kbd>flèches</kbd>, ton regard suit la souris. Dans la maquette 3D, « haut » veut dire « vers le fond de la vue ». <kbd>Espace</kbd> : coup de gueule (les murs bloquent la vue, pas la voix).</li>
+    <li>Déplace-toi avec <kbd>ZQSD</kbd> / <kbd>WASD</kbd> ou les <kbd>flèches</kbd>, ton regard suit la souris. ${EDITION==='fps'?'<kbd>Z</kbd> avance là où tu regardes, <kbd>Q</kbd> / <kbd>D</kbd> font un pas de côté.':'Dans la maquette 3D, « haut » veut dire « vers le fond de la vue ».'} <kbd>Espace</kbd> : coup de gueule (les murs bloquent la vue, pas la voix).</li>
     <li>Un employé dans ton champ de vision se met au travail. <b>Prends-le en flagrant délit</b> et il bossera plus longtemps (la jauge au-dessus de sa tête)… mais ses voisins se passent le mot 🤫. Une <b>chaise vide</b> repérée le fait revenir de sa pause.</li>
     <li>Quand il travaille, il rapporte : <b>70 % pour toi, 30 % pour lui</b>. En plus, tu payes un <b>salaire fixe chaque heure</b> (${fmt(payRate())} par tête, augmenté chaque jour, ×3 pour un chef), qu’il bosse ou non. Avec tout ça, il s’équipe contre toi.</li>
     <li>👥 <b>En duo</b> : deux patrons dans le même bureau, chacun sur son PC. Objectifs ×1,6, tâches plus fréquentes, et la partie ne se met jamais en pause.</li>
     <li>📋 Des <b>tâches</b> tombent sans arrêt (appels, réunions, imprimante…) : va les faire sur place. Pendant ce temps tu ne surveilles personne… et ils le savent.</li>
     <li>Chaque jour (9h → 18h), atteins le <b>chiffre demandé</b>. Tâche ratée −${tp} %, objectif raté −${qp} %, découvert en fin de journée −${Math.round(20*m.pen)} %, productivité trop basse sur une heure −${Math.round(3*m.pen)} % (minimum 25 %, puis +4 points par jour). À 0 % de confiance, tu es viré.</li>
-    <li>Vue : <kbd>3</kbd> maquette 3D, <kbd>2</kbd> plan. Clic droit + glisser pour tourner la maquette, molette pour zoomer (la vue suit alors ton patron).</li>
+    ${EDITION==='fps'?`<li>👁️ <b>Tu vois par les yeux du patron</b> : clique dans la vue pour regarder avec la souris, <kbd>A</kbd> / <kbd>E</kbd> (<kbd>Q</kbd> / <kbd>E</kbd> en QWERTY) pour tourner au clavier, <kbd>Échap</kbd> pour libérer la souris. Seul le centre de l’écran est surveillé (les côtés assombris ne comptent pas, le Grand angle les éclaircit) et les murs montent jusqu’au plafond. Le plan en bas à gauche te sert de mini-carte.</li>`
+    :`<li>Vue : <kbd>3</kbd> maquette 3D, <kbd>2</kbd> plan. Clic droit + glisser pour tourner la maquette, molette pour zoomer (la vue suit alors ton patron).</li>`}
   </ul>
   <h2>La course à l’armement</h2>
   <div class="vs">
@@ -1309,8 +1379,8 @@ function showLogin(msg){
 function showMenu(){
   G.paused=true;keys.clear();
   const online=API.online,logged=!!ACC.token;
-  showOverlay(`<h1>L'Œil du <span>Patron</span></h1>
-  <p class="sub">${logged?`Salut <b>${esc(ACC.pseudo)}</b> ! `:''}Tu es le patron de cette maquette de bureau. Dès que tu tournes le dos, tes employés glandent. Tiens 5 journées pour entrer en bourse.</p>
+  showOverlay(`<h1>L'Œil du <span>Patron</span>${EDITION==='fps'?' · V2':''}</h1>
+  <p class="sub">${logged?`Salut <b>${esc(ACC.pseudo)}</b> ! `:''}${EDITION==='fps'?'Cette fois, tu vois le bureau par les yeux du patron : ce que tu regardes, tu le surveilles. Dès que tu tournes le dos, tes employés glandent.':'Tu es le patron de cette maquette de bureau. Dès que tu tournes le dos, tes employés glandent.'} Tiens 5 journées pour entrer en bourse.</p>
   <div class="three">
     <div><svg class="ic"><use href="#i-eye"/></svg><b>Surveille</b>Un employé dans ton champ de vision se remet au travail. Pris en flagrant délit, il bosse plus longtemps.</div>
     <div><svg class="ic"><use href="#i-target"/></svg><b>Fais tes tâches</b>Appels, réunions, imprimante : pendant que tu y es, plus personne ne te surveille.</div>
@@ -1326,7 +1396,7 @@ function showMenu(){
   </div>
   ${!logged&&online?'<p class="hint">Tu joues sans compte : ton score ne sera pas enregistré au classement.</p>':''}
   <details class="rules"><summary>Comment jouer</summary>${rulesHTML()}</details>
-  <div class="cta">${online?'<button class="btn ghost first" id="lbBtn2"><svg class="ic"><use href="#i-trophy"/></svg>Classement</button>':''}${logged?'<button class="btn ghost" id="logoutBtn">Se déconnecter</button>':(online?'<button class="btn ghost" id="loginBtn">Se connecter / créer un compte</button>':'')}</div>`);
+  <div class="cta">${online?'<button class="btn ghost first" id="lbBtn2"><svg class="ic"><use href="#i-trophy"/></svg>Classement</button>':''}${EDITION==='fps'?'<a class="btn ghost" href="../"><svg class="ic"><use href="#i-cube"/></svg>Version vue du dessus</a>':'<a class="btn ghost" href="v2/"><svg class="ic"><use href="#i-eye"/></svg>V2 : vue du patron</a>'}${logged?'<button class="btn ghost" id="logoutBtn">Se déconnecter</button>':(online?'<button class="btn ghost" id="loginBtn">Se connecter / créer un compte</button>':'')}</div>`);
   bindModes(showMenu);
   $('#goBtn').onclick=startSolo;
   const hb=$('#hostBtn');if(hb)hb.onclick=hostGame;
@@ -1573,6 +1643,7 @@ async function boot(){
 // écouteurs de la scène (après la création de la maquette)
 for(const el of [cv,cv3]){
   el.addEventListener('pointermove',ev=>{
+    if(VIEW==='fps'&&FPS.locked){FPS.yaw+=ev.movementX*.0025;FPS.pitch=clamp(FPS.pitch-ev.movementY*.002,-1.05,.6);return;}
     if(drag&&O3){O3.rotate(-(ev.clientX-drag.x)*.008);O3.tilt((ev.clientY-drag.y)*.005);drag.x=ev.clientX;drag.y=ev.clientY;return;}
     const p=toLogical(ev);mouse.x=p.x;mouse.y=p.y;mouse.in=true;mouse.type=ev.pointerType;mouse.cx=ev.clientX;mouse.cy=ev.clientY;
     if(G.touchHold&&ev.pointerType!=='mouse')G.touchT=p;
@@ -1583,12 +1654,14 @@ for(const el of [cv,cv3]){
     if(ev.button===2||ev.button===1){if(VIEW==='3d'&&O3){drag={x:ev.clientX,y:ev.clientY};try{el.setPointerCapture(ev.pointerId);}catch(_){}}ev.preventDefault();return;}
     const p=toLogical(ev);mouse.x=p.x;mouse.y=p.y;mouse.in=true;mouse.type=ev.pointerType;
     if(G.paused)return;
+    if(VIEW==='fps'&&!FPS.locked&&ev.pointerType==='mouse'&&!G.placing&&el===cv3){try{const r=cv3.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(_){}return;}
     if(G.placing){placeClick(p);return;}
     if(ev.pointerType!=='mouse'){G.touchT=p;G.touchHold=true;try{el.setPointerCapture(ev.pointerId);}catch(_){}}
   });
   el.addEventListener('wheel',ev=>{if(VIEW!=='3d'||!O3)return;ev.preventDefault();O3.zoomBy(ev.deltaY<0?1.12:1/1.12);},{passive:false});
 }
 addEventListener('pointerup',()=>{G.touchHold=false;drag=null;});
+document.addEventListener('pointerlockchange',()=>{FPS.locked=document.pointerLockElement===cv3;});
 document.querySelectorAll('#viewSeg button').forEach(b=>b.onclick=()=>{setView(b.dataset.v);b.blur();});
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
   b.blur();if(!O3)return;
@@ -1603,6 +1676,8 @@ readTheme();
 // vignettes 3D de la boutique et de l'équipement, rendues une fois avec les mêmes modèles que la maquette
 if(O3){try{TH=O3.thumbs([...SHOP.map(s=>s.id),...ORDER.map(k=>'g_'+k)]);}catch(e){console.warn('Vignettes 3D indisponibles :',e);TH={};}}
 buildShop();
+// boutons de vue : 2D / 3D en vue du dessus, aucun en V2 (vue patron uniquement)
+{const fb=document.querySelector('#viewSeg button[data-v="fps"]');if(fb)fb.remove();if(EDITION==='fps')document.querySelector('.hud-view').hidden=true;}
 setView(VIEW);
 new ResizeObserver(()=>resize()).observe(wrap);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readTheme();resize();});
@@ -1614,7 +1689,7 @@ hud();refreshShop();renderTasks();renderEmps();
 boot();
 requestAnimationFrame(frame);
 if(/[?&]debug/.test(location.search)){
-window.__G=G;window.__boss=boss;window.__O3=O3;window.__setView=setView;window.__ZONES=ZONES;window.__B=B;window.__NET=NET;
+window.__G=G;window.__boss=boss;window.__O3=O3;window.__setView=setView;window.__FPS=FPS;window.__ZONES=ZONES;window.__B=B;window.__NET=NET;
 window.__sim={update,startDay,addCam,addChef,hire,shout(){const w=G.paused;G.paused=false;shout();G.paused=w;},openSpace,fouille,buyId(id){const it=SHOP.find(x=>x.id===id);const w=G.paused;G.paused=false;buy(it);G.paused=w;},price(id){const it=SHOP.find(x=>x.id===id),l=G.lv[id]||0;return l>=it.max?Infinity:it.p(l);},quota,MODES};
 }
 })();

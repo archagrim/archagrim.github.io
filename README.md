@@ -10,6 +10,7 @@ Mes sites et applications, publiés avec GitHub Pages.
 | `desktop/` | [Atelier3D-setup.exe](https://github.com/archagrim/archagrim.github.io/releases/latest/download/Atelier3D-setup.exe) | Atelier 3D en programme Windows : la même page que `3d/`, emballée avec Tauri. |
 | `godet/` | https://archagrim.github.io/godet/ | Godet : pipette de couleurs pour figurines (photo → peintures Vallejo, AK, Citadel, Army Painter), collection de pots, mélanges en gouttes. Tout reste sur l'appareil. |
 | `patron/` | https://archagrim.github.io/patron/ | L'Œil du Patron : jeu de surveillance de bureau dans une maquette 3D façon Office Designer, avec comptes (identifiant + mot de passe), classement par difficulté et mode duo en ligne (Supabase). |
+| `patron/v2/` | https://archagrim.github.io/patron/v2/ | L'Œil du Patron V2 : le même jeu à la première personne, par les yeux du patron (mêmes comptes et même classement). |
 
 ## Installer le Codex sur le téléphone
 
@@ -87,7 +88,9 @@ Chaque nouveau site peut avoir son propre dossier ici et sera publié à `https:
 ## L'Œil du Patron
 
 - Design repris de l'Office Designer & Seating Planner : maquette 3D sur tapis de découpe (touche `3`) ou plan 2D (touche `2`), boutique en cartes avec vignettes 3D, carte des tâches, barre d'état.
-- `patron/index.html` : page et styles. `patron/game.js` : logique du jeu, plan 2D et interface. `patron/office3d.js` : maquette Three.js (0.170, chargé depuis jsDelivr) et vignettes. Si WebGL ne démarre pas, le jeu passe tout seul en plan 2D.
+- **V2** (`patron/v2/`) : le même jeu vu par les yeux du patron. Souris capturée pour regarder, ZQSD pour marcher, seul le centre de l'écran est surveillé (côtés assombris, élargis par le Grand angle), murs et parois à hauteur réelle, plan 2D en mini-carte. Mêmes comptes et même classement que la version vue du dessus.
+- `patron/index.html` (vue du dessus) et `patron/v2/index.html` (V2) chargent les mêmes fichiers : `patron/style.css`, `patron/game.js` (logique, plan 2D, interface ; `window.PATRON_EDITION='fps'` choisit la V2) et `patron/office3d.js` (maquette Three.js 0.170 depuis jsDelivr, vue patron, vignettes). Si WebGL ne démarre pas, le jeu passe tout seul en plan 2D.
+- Un classement séparé pour la V2 demanderait d'ajouter des modes (`fps_…`) à la contrainte `mode` de `patron_scores` dans `supabase.sql`.
 - Adresse et clé publique Supabase dans `patron/config.js` (sans elles, le jeu marche en solo, sans compte ni classement).
 - Base de données : coller une fois `patron/supabase.sql` dans Supabase → **SQL Editor** → **Run**. Tables `patron_players`, `patron_sessions`, `patron_scores`, fermées à tout accès direct : le site passe uniquement par les fonctions `patron_register`, `patron_login`, `patron_me`, `patron_logout`, `patron_submit_score` et `patron_leaderboard`. Les mots de passe sont hachés (bcrypt).
 - Classement : meilleur score de chaque joueur, par mode (`normal`, `hard`, `night`, et `duo_…`). Score = chiffre d'affaires total + 2'000 par objectif du jour atteint + confiance × 100 en cas de victoire.

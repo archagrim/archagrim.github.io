@@ -182,6 +182,12 @@ export function createOffice3D(o) {
     rectBox(wallM, r, INNER_H);
     box(wallTopM, r.w * S + 0.004, 0.02, r.h * S + 0.004, X(r.x + r.w / 2), INNER_H + 0.01, Z(r.y + r.h / 2), 0, { noShadow: true });
   }
+  // en vue patron, les murs intérieurs montent jusqu'au plafond : on ne voit pas par-dessus ce qui bloque le regard
+  const innerTall = new THREE.Group(); innerTall.visible = false; scene.add(innerTall);
+  for (const r of WALLS.slice(4)) {
+    mesh(BOX, wallM, innerTall, X(r.x + r.w / 2), TALL_H / 2, Z(r.y + r.h / 2)).scale.set(r.w * S + .008, TALL_H, r.h * S + .008);
+    mesh(BOX, wallTopM, innerTall, X(r.x + r.w / 2), TALL_H + .01, Z(r.y + r.h / 2), false).scale.set(r.w * S + .012, .02, r.h * S + .012);
+  }
   // murs extérieurs : hauts (avec fenêtres) côté opposé à la caméra, coupés bas côté caméra
   const outer = WALLS.slice(0, 4).map((r, i) => {
     const n = [[0, -1], [0, 1], [-1, 0], [1, 0]][i];
@@ -596,7 +602,12 @@ export function createOffice3D(o) {
 
   // ---------- caméra de la vue ----------
   const DEF = { yaw: .36, pitch: .98 };
-  const view = { yaw: DEF.yaw, pitch: DEF.pitch, zoom: 1, fit: 30, tx: 0, tz: .5, w: 1, h: 1 };
+  const view = { yaw: DEF.yaw, pitch: DEF.pitch, zoom: 1, fit: 30, tx: 0, tz: .5, w: 1, h: 1, mode: '3d', hfov: 1.6 };
+  const fpsCam = new THREE.PerspectiveCamera(60, 1, .05, 300);
+  const fog = new THREE.Fog(PAL.bg, 8, 30);
+  const activeCam = () => view.mode === 'fps' ? fpsCam : camera;
+  // champ de vision horizontal de la vue patron : un peu plus large que le regard, pour voir ce qui arrive sur les côtés
+  const fpsHFov = half => Math.min(112, Math.max(84, (2 * half) * 180 / Math.PI + 34)) * Math.PI / 180;
   const center = { x: 0, z: .5 };
   const corners = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, 1.2]) corners.push(new THREE.Vector3(sx * (W * S / 2 + .3), y, sz * (H * S / 2 + .3)));
@@ -627,7 +638,9 @@ export function createOffice3D(o) {
   function updWalls() {
     const cx = Math.sin(view.yaw), cz = Math.cos(view.yaw);
     let key = '';
-    for (const w of outer) { const back = w.n[0] * cx + w.n[1] * cz < -.05; w.tall.visible = back; w.low.visible = !back; key += back ? 1 : 0; }
+    const fps = view.mode === 'fps';
+    for (const w of outer) { const back = fps || w.n[0] * cx + w.n[1] * cz < -.05; w.tall.visible = back; w.low.visible = !back; key += back ? 1 : 0; }
+    innerTall.visible = fps;
     backWalls = key;
   }
 
@@ -667,7 +680,7 @@ export function createOffice3D(o) {
       fx.phone.visible = !!pr.whatsapp;
       if (pr.whatsapp) fx.pScreen.material = e.icon === '📲' && e.iconT > 0 && Math.floor(t * 10) % 2 ? waFlash : waM;
       const wa = pr.paroi ? (c.wallA ?? 1) : 0;
-      fx.paroi.visible = wa > .01; fx.paroi.scale.y = Math.max(.01, wa);
+      fx.paroi.visible = wa > .01; fx.paroi.scale.y = Math.max(.01, wa) * (view.mode === 'fps' ? 1.45 : 1);
       fx.decoy.visible = !!(e && pr.leurre && !atDesk(e) && e.state !== 'back');
     });
     glowM.opacity = G.soft && G.scanFlash > 0 ? Math.min(.9, G.scanFlash / .6) : 0;
@@ -707,6 +720,7 @@ export function createOffice3D(o) {
       else { placePerson(P, b.x, b.y, b.a); pose(P, mv > .1 ? 'walk' : 'stand', t, mv * .12); }
       P.phones.visible = false;
       P.ring.visible = true; P.ring.material.color.set(i === ME ? '#ee8a1e' : '#3a86ff'); P.ring.scale.setScalar(1.05);
+      if (i === ME && view.mode === 'fps') P.root.visible = false; // on est dans sa tête
     });
     // assistante
     if (G.assist) {
@@ -725,7 +739,7 @@ export function createOffice3D(o) {
     let ci = 0;
     const cone = (ob, col, a0) => { if (!conePool[ci]) conePool[ci] = makeCone(); setCone(conePool[ci++], ob, col, a0); };
     const obs = G.obs && G.obs.length ? G.obs : (!G.started ? [st.bossObs()] : []);
-    for (const ob of obs) cone(ob, ob.kind === 'boss' ? (ob.bi === ME ? '#ffb21e' : '#4f93ff') : ob.kind === 'chef' ? '#ff8a2a' : '#ff4646', ob.kind === 'boss' ? .42 : .3);
+    for (const ob of obs) cone(ob, ob.kind === 'boss' ? (ob.bi === ME ? '#ffb21e' : '#4f93ff') : ob.kind === 'chef' ? '#ff8a2a' : '#ff4646', ob.kind === 'boss' ? (ob.bi === ME && view.mode === 'fps' ? .2 : .42) : .3);
     // pose d'une caméra
     ghostCam.g.visible = false; xMark.visible = false;
     if (G.placing) {
@@ -776,8 +790,22 @@ export function createOffice3D(o) {
       jamLed.material.color.set(Math.floor(t * 3) % 2 ? '#ff3b3b' : '#5a1010');
       jamWaves.forEach((w, i) => { const r = ((t * .6 + i / 3) % 1); w.scale.setScalar(.3 + r * 1.2); w.material.opacity = (1 - r) * .7; });
     }
-    updCamera(B[ME]);
-    renderer.render(scene, camera);
+    if (view.mode === 'fps' && B[ME]) {
+      // vue patron : les yeux à 1,72 m, le regard du jeu donne le cap, la souris donne aussi la hauteur
+      const b = B[ME], f = st.fps || { yaw: b.a, pitch: 0, bob: 0 }, half = (st.myObs && st.myObs.half) || .5, range = (st.myObs && st.myObs.range) || 230;
+      view.hfov = fpsHFov(half);
+      fpsCam.fov = 2 * Math.atan(Math.tan(view.hfov / 2) / fpsCam.aspect) * 180 / Math.PI; fpsCam.updateProjectionMatrix();
+      const ex = X(b.x), ez = Z(b.y), ey = 1.72 + (f.bob || 0), cp = Math.cos(f.pitch);
+      fpsCam.position.set(ex, ey, ez);
+      fpsCam.lookAt(ex + Math.cos(f.yaw) * cp, ey + Math.sin(f.pitch), ez + Math.sin(f.yaw) * cp);
+      fpsCam.updateMatrixWorld();
+      fog.color.copy(scene.background); fog.near = range * S * 1.1; fog.far = range * S * 4.2; scene.fog = fog;
+      renderer.render(scene, fpsCam);
+    } else {
+      scene.fog = null;
+      updCamera(B[ME]);
+      renderer.render(scene, camera);
+    }
   }
 
   // ---------- vignettes 3D (boutique, équipement des employés) ----------
@@ -937,16 +965,19 @@ export function createOffice3D(o) {
       view.w = w; view.h = h;
       renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
       camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); computeFit(); view.snap = true;
+      fpsCam.aspect = camera.aspect; fpsCam.updateProjectionMatrix();
     },
+    setMode(m) { view.mode = m === 'fps' ? 'fps' : '3d'; view.snap = true; },
+    get hfov() { return view.hfov; },
     // point du plan sous le curseur (coordonnées relatives au canevas)
     pick(px, py) {
       _ndc.set(px / view.w * 2 - 1, -(py / view.h) * 2 + 1);
-      _ray.setFromCamera(_ndc, camera);
+      _ray.setFromCamera(_ndc, activeCam());
       if (!_ray.ray.intersectPlane(_plane, _hit)) return null;
       return { x: _hit.x / S + W / 2, y: _hit.z / S + H / 2 };
     },
     project(x, y, h, out) {
-      _p.set(X(x), h, Z(y)).project(camera);
+      _p.set(X(x), h, Z(y)).project(activeCam());
       out.x = (_p.x + 1) / 2 * view.w; out.y = (1 - _p.y) / 2 * view.h; out.vis = _p.z < 1 && _p.z > -1; return out;
     },
     // ZQSD relatives à la caméra : « haut » = s'éloigner de la caméra

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>L'Œil du Patron · V2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>window.PATRON_EDITION='fps';</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/></symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 7H6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 20v-1.5A3.5 3.5 0 0 0 12.5 15h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="8" r="3.5"/><path d="M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.3M15.5 4.7a3.5 3.5 0 0 1 0 6.6"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.5" height="14" rx="1"/><rect x="14" y="5" width="3.5" height="14" rx="1"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.3-2.4 3.8"/><path d="M12 17.2v.1"/></symbol>
+  <symbol id="i-mega" viewBox="0 0 24 24"><path d="M3 10.5v3a1 1 0 0 0 1 1h2l6 4.5v-14L6 9.5H4a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 6.5l12.5 3.6-1.6 5.4L1.4 12z"/><path d="M14.7 13l3.3 1.2M18.5 9v8.5M18.5 13.2H22"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h7V4M15 12h5M11 16v4"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></symbol>
+  <symbol id="i-rotl" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 4v4.5h4.5"/></symbol>
+  <symbol id="i-rotr" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5"/><path d="M20 4v4.5h-4.5"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9.2 16H2.8z"/><path d="M12 10v4.5M12 17.3v.1"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5l11 6.5-11 6.5z"/></symbol>
+  <symbol id="i-solo" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.8"/><path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></symbol>
+</svg>
+<div class="boot" id="boot"><b>L'Œil du Patron · V2</b><span>Préparation de la vue du patron…</span></div>
+<div class="app view-3d" id="app">
+  <header class="top">
+    <div class="brand" title="L'Œil du Patron"><svg class="ic"><use href="#i-eye"/></svg></div>
+    <div class="plan-name">L'Œil du Patron <span class="v2">V2</span></div>
+    <div class="ctx">
+      <span class="pill" title="Journée et heure"><svg class="ic"><use href="#i-clock"/></svg><b id="day">Jour 1 / 5</b><span id="clock">9h00</span></span>
+      <span class="pill hide-sm" id="modePill" title="Difficulté"></span>
+    </div>
+    <nav class="modes" id="tabs">
+      <button data-tab="shop" class="on"><svg class="ic"><use href="#i-cart"/></svg>Boutique</button>
+      <button data-tab="team"><svg class="ic"><use href="#i-users"/></svg>Équipe<i id="teamN"></i></button>
+      <button data-tab="feed"><svg class="ic"><use href="#i-bag"/></svg>Achats<i id="feedN"></i></button>
+    </nav>
+    <div class="top-r">
+      <span class="acct" id="acct"></span>
+      <button class="btn ghost" id="lbBtn" title="Classement"><svg class="ic"><use href="#i-trophy"/></svg><span class="hide-md">Classement</span></button>
+      <button class="btn accent" id="pauseBtn" title="Pause et aide"><svg class="ic"><use href="#i-pause"/></svg><span>Pause</span></button>
+      <button class="btn ghost icon" id="helpBtn" title="Comment jouer"><svg class="ic"><use href="#i-help"/></svg></button>
+    </div>
+  </header>
+  <div class="main">
+    <aside class="side">
+      <div class="panel-body">
+        <div class="goals">
+          <div class="money"><b id="money">0 CHF</b><span id="rate">+0 CHF/s</span></div>
+          <div><div class="goal-h"><span>Chiffre du jour</span><b id="caTxt"></b></div><div class="meter"><i id="caFill"></i></div></div>
+          <div><div class="goal-h"><span>Confiance des actionnaires</span><b id="confTxt"></b></div><div class="meter"><i id="confFill"></i></div></div>
+        </div>
+        <section class="pane" id="pane-shop" style="display:contents">
+          <div class="cats" id="shopCats"></div>
+          <div class="cards-scroll" id="shop"></div>
+        </section>
+        <section class="pane" id="pane-team" hidden style="display:contents">
+          <div class="stats3" id="teamStats"></div>
+          <p class="hint">Survole un employé (ici ou sur la maquette) pour voir son équipement.</p>
+          <div class="list-scroll" id="emps"></div>
+        </section>
+        <section class="pane" id="pane-feed" hidden style="display:contents">
+          <p class="hint">Avec leur part (30 %), tes employés s'équipent contre la façon dont tu les attrapes.</p>
+          <div class="list-scroll"><ul class="issues" id="feed"></ul></div>
+        </section>
+      </div>
+    </aside>
+    <div class="stage-wrap" id="wrap">
+      <canvas id="c3" tabindex="-1"></canvas>
+      <canvas id="c" tabindex="-1"></canvas>
+      <div class="fov" id="fovL"></div><div class="fov r" id="fovR"></div>
+      <div class="labels" id="labels"></div>
+      <div class="crosshair"></div>
+      <div class="tools" id="tools">
+        <button id="shoutBtn" title="Coup de gueule : remet au travail tous ceux qui t'entendent, même derrière un mur. Contré par 🎧 le casque anti-bruit."><kbd>⎵</kbd><svg class="ic"><use href="#i-mega"/></svg><span>Gueuler</span><span class="cd"><i></i></span></button>
+        <button id="camBtn" title="Acheter et poser une caméra"><svg class="ic"><use href="#i-cam"/></svg><span id="camLbl">Caméra</span></button>
+        <div class="tool-opt" id="toolTip"><span><kbd>ZQSD</kbd> pour marcher, la souris dirige ton regard.</span></div>
+      </div>
+      <div class="banners" id="banners"></div>
+      <div class="inspector" id="tip" hidden></div>
+      <div class="guide" id="tasks"></div>
+      <div class="hud hud-view"><div class="seg" id="viewSeg"><button data-v="2d" title="Plan (touche 2)"><svg class="ic"><use href="#i-plan"/></svg>2D</button><button data-v="3d" class="on" title="Maquette (touche 3)"><svg class="ic"><use href="#i-cube"/></svg>3D</button><button data-v="fps" title="Vue du patron, à la première personne (touche 1)"><svg class="ic"><use href="#i-eye"/></svg>Patron</button></div></div>
+      <div class="hud hud-nav" id="nav">
+        <button class="btn" data-n="rl" title="Tourner à gauche (ou clic droit + glisser)"><svg class="ic"><use href="#i-rotl"/></svg></button>
+        <button class="btn" data-n="rr" title="Tourner à droite"><svg class="ic"><use href="#i-rotr"/></svg></button>
+        <button class="btn" data-n="zo" title="Dézoomer"><svg class="ic"><use href="#i-minus"/></svg></button>
+        <button class="btn" data-n="zi" title="Zoomer (la vue suit ton patron)"><svg class="ic"><use href="#i-plus"/></svg></button>
+        <button class="btn" data-n="fit" title="Vue d'ensemble"><svg class="ic"><use href="#i-fit"/></svg></button>
+      </div>
+      <div class="toasts" id="log"></div>
+    </div>
+  </div>
+  <footer class="status" id="status">
+    <span><b id="prod">0 / 0</b> au travail</span>
+    <span><b id="prodPct">—</b> de productivité <span class="hide-sm mut" id="prodMin"></span></span>
+    <span class="hide-sm">Salaires <b id="pay">0 CHF</b> par heure</span>
+    <span class="hide-sm"><b id="catches">0</b> flagrants délits</span>
+    <span class="grow"></span>
+    <span class="warn" id="statusWarn"></span>
+  </footer>
+</div>
+<div class="scrim hidden" id="overlay"><div class="modal" id="card"></div></div>
+<script type="module" src="../game.js"></script>
+</body>
+</html>
