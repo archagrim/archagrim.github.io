@@ -409,6 +409,16 @@ main{grid-area:main;position:relative;overflow:hidden}
 .splash .tag{position:absolute;top:50%;margin-top:160px;color:rgba(255,255,255,.8);font-size:15px;opacity:0;text-align:center;padding:0 20px}
 .splash .pool{position:absolute;left:50%;top:50%;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;transform:scale(0)}
 
+.imp-drop{display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;border:1.5px dashed var(--line2);background:var(--raise);cursor:pointer;font-weight:600}
+.imp-drop small{display:block;font-weight:400;color:var(--ink2);font-size:13px}
+.imp-or{text-align:center;color:var(--ink2);font-size:13px;margin:10px 0}
+.implist{display:flex;flex-direction:column;max-height:44vh;overflow-y:auto;margin-top:8px;border-top:1px solid var(--line)}
+.improw{display:grid;grid-template-columns:24px 34px minmax(0,1fr);gap:10px;align-items:center;padding:7px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.improw input{width:20px;height:20px;accent-color:var(--ink);margin:0}
+.improw small{display:block;color:var(--ink2);font-size:12.5px}
+.improw .bt{transform:scale(.8)}
+.impwarn{font-size:13px;color:var(--ink2);margin-top:8px}
+
 </style>
 </head>
 <body>
@@ -507,7 +517,7 @@ main{grid-area:main;position:relative;overflow:hidden}
 
     <section class="view" id="v-coll" aria-label="Ma collection">
       <div class="wrap">
-        <div class="vh"><h1>Ma collection</h1><p>Coche les pots que tu possèdes : Godet s'en sert pour te proposer des mélanges. <b id="ownCount">0</b> dans ta collection.</p></div>
+        <div class="vh"><h1>Ma collection</h1><p>Coche les pots que tu possèdes : Godet s'en sert pour te proposer des mélanges. <b id="ownCount">0</b> dans ta collection.</p><button class="btn" id="importBtn" style="margin:-4px 0 14px"><svg class="i"><use href="#i-dl"/></svg>Importer une commande</button></div>
         <div class="ctrl" id="ctrl">
           <label class="search"><svg class="i"><use href="#i-search"/></svg><input type="search" id="q" placeholder="Nom, code ou #hex" autocomplete="off" enterkeyhint="search"><span class="sr">Rechercher</span></label>
           <div class="chips" id="brandChips"></div>
@@ -2000,10 +2010,96 @@ async function init() {
   initCloud().then(() => { if (!FIG.picks.length && !IMG.src) renderFigs(); });
   await sp;
   if (S.onReady) await S.onReady();
+  if (S.importFromURL) S.importFromURL();
   S.readyRes();
   if (FIG.sample) hint('Exemple : touche une goutte pour voir ses peintures, ou ajoute ta photo', 5200);
   else if (IMG.src) hint(HINTS.pick());
 }
+
+// ================= import d'une commande (facture PDF, texte ou lien ?add=) =================
+function codeIndex() {
+  if (S.codeIdx) return S.codeIdx;
+  const m = new Map();
+  for (const p of S.paints) { if (!p.code) continue; const k = p.code.toUpperCase().replace(/\s/g, ''); if (!m.has(k)) m.set(k, []); m.get(k).push(p); }
+  return (S.codeIdx = m);
+}
+const bestOf = arr => arr.slice().sort((a, b) => (a.air - b.air) || (a.old - b.old) || ((a.type === 'p') - (b.type === 'p')))[0];
+// repère les références de pots dans un texte : Vallejo (VAL-72026, 72.026), AK (AK11001), Army Painter (WP1101, CP3003)
+function parseOrder(text) {
+  const T = String(text || '').toUpperCase(), idx = codeIndex(), found = new Map(), unknown = [];
+  const add = p => { if (p && !found.has(p.key)) found.set(p.key, p); };
+  for (const m of T.matchAll(/(?:VAL[-\s]?)?\b(7[0-4])[.\s]?(\d{3})\b/g)) {
+    const c = m[1] + '.' + m[2], hit = idx.get(c);
+    if (hit) add(bestOf(hit.filter(p => p.brand === 'Vallejo')) || bestOf(hit)); else unknown.push('Vallejo ' + c);
+  }
+  for (const m of T.matchAll(/\bAK[-\s]?(\d{4,5})\b/g)) { const hit = idx.get('AK' + m[1]); if (hit) add(bestOf(hit)); else unknown.push('AK' + m[1]); }
+  for (const m of T.matchAll(/\b(?:TAP-)?((?:WP|CP|SP|BR)\d{4})([A-Z])?\b/g)) {
+    let hit = idx.get(m[1] + (m[2] || '')) || idx.get(m[1]);
+    if (!hit) {
+      // code de bombe ou de pinceau inconnu : on cherche le nom du pot juste après la référence
+      const snip = norm(T.slice(m.index + m[0].length, m.index + m[0].length + 140)).replace(/the army painter|colour primer|color primer/g, ' ');
+      const isPrimer = /primer/i.test(T.slice(m.index, m.index + 140));
+      const c = S.paints.filter(p => p.brand === 'Army Painter' && p.name.length > 4 && snip.includes(norm(p.name)))
+        .sort((a, b) => ((b.type === 'p') === isPrimer) - ((a.type === 'p') === isPrimer) || b.name.length - a.name.length);
+      if (c.length) hit = [c[0]];
+    }
+    if (hit) add(bestOf(hit)); else if (m[1].startsWith('BR')) continue; else unknown.push(m[1]);
+  }
+  return { found: [...found.values()], unknown: [...new Set(unknown)] };
+}
+async function pdfText(file) {
+  if (!window.pdfjsLib) {
+    await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; s.onload = res; s.onerror = rej; document.head.append(s); });
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+  const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  let out = '';
+  for (let i = 1; i <= Math.min(doc.numPages, 30); i++) { const pg = await doc.getPage(i); const tc = await pg.getTextContent(); out += tc.items.map(t => t.str + (t.hasEOL ? '\n' : ' ')).join('') + '\n'; }
+  return out;
+}
+function openImport2() {
+  modal(`<h3>Importer une commande</h3><p>Choisis la facture PDF de ta commande, ou colle son texte : Godet repère les références des pots (Vallejo, AK, Army Painter) et les coche dans ta collection.</p>
+    <label class="imp-drop"><svg class="i"><use href="#i-dl"/></svg><span>Choisir la facture PDF<small id="impFile">ou un fichier texte</small></span><input type="file" id="impPdf" accept="application/pdf,.pdf,text/plain,.txt" hidden></label>
+    <div class="imp-or">ou</div>
+    <textarea id="impTxt" placeholder="Colle ici le texte de ta commande ou de ta facture"></textarea>
+    <div id="impRes"></div>
+    <div class="acts"><button class="btn ghost" data-act="close">Annuler</button><button class="btn" data-act="scan" id="impGo">Analyser</button></div>`, e => {
+    const a = e.target.closest('[data-act]'); if (!a) return;
+    if (a.dataset.act === 'scan') showImport(parseOrder($('#impTxt').value));
+    if (a.dataset.act === 'addimp') {
+      const keys = $$('#impRes input:checked').map(i => i.value).filter(k => S.byKey.has(k));
+      const before = S.owned.size; keys.forEach(k => S.owned.add(k));
+      ownedChanged(); refreshAll(); closeModal(); toast((S.owned.size - before) + ' pots ajoutés à ta collection');
+    }
+  });
+  $('#impPdf').addEventListener('change', async ev => {
+    const f = ev.target.files && ev.target.files[0]; if (!f) return;
+    $('#impFile').textContent = 'Lecture de ' + f.name + '…';
+    try {
+      const txt = /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name) ? await pdfText(f) : await f.text();
+      $('#impTxt').value = txt; $('#impFile').textContent = f.name; showImport(parseOrder(txt));
+    } catch (er) { $('#impFile').textContent = 'Lecture impossible ici : copie-colle le texte de la facture dans le cadre'; }
+  });
+}
+function showImport(r) {
+  const box = $('#impRes'); if (!box) return;
+  if (!r.found.length) { box.innerHTML = `<p class="impwarn">Aucune référence de pot trouvée${r.unknown.length ? ' (' + esc(r.unknown.join(', ')) + ' inconnues)' : ''}.</p>`; return; }
+  const sorted = r.found.slice().sort((a, b) => a.brand.localeCompare(b.brand) || a.range.localeCompare(b.range) || (a.code || '').localeCompare(b.code || '', 'fr', { numeric: true }));
+  const already = sorted.filter(p => S.owned.has(p.key)).length;
+  box.innerHTML = `<p style="margin:14px 0 0;color:var(--ink)"><b>${sorted.length} pots reconnus</b>${already ? ` · ${already} déjà dans ta collection` : ''}</p><div class="implist">${sorted.map(p => `<label class="improw"><input type="checkbox" value="${esc(p.key)}" checked><span class="${btClass(p)}" style="--c:${p.hex}"></span><span><b>${esc(p.name)}</b><small>${esc(p.brand)} ${esc(paintSub(p))}${S.owned.has(p.key) ? ' · déjà coché' : ''}</small></span></label>`).join('')}</div>${r.unknown.length ? `<p class="impwarn">Pas reconnus : ${esc(r.unknown.join(', '))}</p>` : ''}`;
+  const go = $('#impGo'); go.dataset.act = 'addimp'; go.textContent = 'Ajouter à ma collection';
+}
+$('#importBtn').addEventListener('click', openImport2);
+// lien direct : …/godet/?add=72026,72001,CP3003
+S.importFromURL = () => {
+  const m = location.search.match(/[?&]add=([^&]+)/); if (!m) return;
+  let q = ''; try { q = decodeURIComponent(m[1]); } catch (e) { q = m[1]; }
+  history.replaceState(null, '', location.pathname + location.hash);
+  const r = parseOrder(q.replace(/[,;+]/g, ' '));
+  const before = S.owned.size; r.found.forEach(p => S.owned.add(p.key));
+  if (r.found.length) { ownedChanged(); refreshAll(); }
+  toast(r.found.length ? (S.owned.size - before) + ' pots ajoutés à ta collection' + (S.owned.size - before < r.found.length ? ' (les autres y étaient déjà)' : '') : 'Aucun pot reconnu dans ce lien');
+};
 
 // ================= version installable (archagrim.github.io/godet) =================
 S.standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;

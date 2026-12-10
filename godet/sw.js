@@ -1,5 +1,5 @@
 // Godet hors ligne, et réception des photos partagées depuis la galerie (menu Partager → Godet).
-const CACHE = "godet-v1";
+const CACHE = "godet-v2";
 const FILES = [
   "./", "./index.html", "./paints.json", "./manifest.webmanifest", "./fonts/archivo-latin.woff2",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-192.png", "./icons/icon-maskable-512.png",
