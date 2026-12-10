@@ -656,7 +656,7 @@ const hintBan=document.createElement('div');hintBan.className='banner';hintBan.h
 const evBan=document.createElement('div');evBan.style.display='contents';$('#banners').appendChild(evBan);
 function showHint(t){hintBan.innerHTML=`<span class="dot" style="background:#ff4646"></span><span>${t}</span><button class="btn" type="button">Annuler</button>`;hintBan.querySelector('button').onclick=()=>cancelPlacement();hintBan.hidden=false;}
 function hideHint(){hintBan.hidden=true;}
-function startPlacement(cost){G.placing={stage:1,x:mouse.x,y:mouse.y,cost};showHint('📹 Clique sur le sol pour poser la caméra · Échap pour annuler');}
+function startPlacement(cost){G.placing={stage:1,x:mouse.x,y:mouse.y,cost};showHint(VIEW==='2d'?'📹 Clique sur le sol pour poser la caméra · Échap pour annuler':'🗺️ Plan ouvert : clique où poser la caméra · Échap pour annuler');}
 function placeValid(x,y){
   if(x<34||x>W-34||y<34||y>H-34)return false;
   for(const r of WALLS.concat(FURN,CUBES.map(c=>c.desk)))if(x>r.x-8&&x<r.x+r.w+8&&y>r.y-8&&y<r.y+r.h+8)return false;
@@ -701,9 +701,9 @@ let drag=null;
 // position du pointeur -> point du plan (rayon lancé sur le sol en 3D)
 function toLogical(ev){
   const r=wrap.getBoundingClientRect(),px=ev.clientX-r.left,py=ev.clientY-r.top;
-  if(VIEW==='fps'&&O3){if(FPS.locked)return{x:mouse.x,y:mouse.y};mouse.sx=px;mouse.sy=py;const p=O3.pick(px,py);return p||{x:mouse.x,y:mouse.y};}
+  if(EV()==='fps'&&O3){if(FPS.locked)return{x:mouse.x,y:mouse.y};mouse.sx=px;mouse.sy=py;const p=O3.pick(px,py);return p||{x:mouse.x,y:mouse.y};}
   mouse.sx=px;mouse.sy=py;
-  if(VIEW==='3d'&&O3){const p=O3.pick(px,py);return p||{x:mouse.x,y:mouse.y};}
+  if(EV()==='3d'&&O3){const p=O3.pick(px,py);return p||{x:mouse.x,y:mouse.y};}
   return{x:(px-view.ox)/view.s,y:(py-view.oy)/view.s};
 }
 
@@ -730,8 +730,8 @@ function updBoss(dt){
   if(keys.has('KeyD')||keys.has('ArrowRight'))mx++;
   if(mx||my){
     const l=Math.hypot(mx,my);mx/=l;my/=l;
-    if(VIEW==='fps'&&O3){const c=Math.cos(FPS.yaw),sn=Math.sin(FPS.yaw);[mx,my]=[-mx*sn-my*c,mx*c-my*sn];} // Z avance, Q/D en pas de côté
-    else if(VIEW==='3d'&&O3)[mx,my]=O3.inputDir(mx,my);
+    if(EV()==='fps'&&O3){const c=Math.cos(FPS.yaw),sn=Math.sin(FPS.yaw);[mx,my]=[-mx*sn-my*c,mx*c-my*sn];} // Z avance, Q/D en pas de côté
+    else if(EV()==='3d'&&O3)[mx,my]=O3.inputDir(mx,my);
     G.touchT=null;
   }
   else if(G.touchT){
@@ -783,7 +783,7 @@ function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,(now-last)/1000);last=now;
   try{
-    if(VIEW==='fps'&&O3)fpsPre(dt);
+    if(EV()==='fps'&&O3)fpsPre(dt);
     if(!G.paused){if(NET.role==='guest'&&NET.started)guestUpdate(dt);else update(dt);}
     netTick(dt);
     render(now/1000);
@@ -793,6 +793,15 @@ function frame(now){
 // ================= Vues : maquette 3D et plan 2D =================
 const app=$('#app'),cv3=$('#c3'),labelsEl=$('#labels');
 let O3=null,VIEW='3d',TH={};
+// pose de caméra : en 3D comme en vue patron, on ouvre le plan 2D en grand le temps de la poser et de l'orienter
+let mapOpen=false;
+function EV(){return mapOpen?'2d':VIEW;}
+function applyViewClasses(){const ev=EV();for(const k of ['3d','2d','fps'])app.classList.toggle('view-'+k,ev===k);app.classList.toggle('map-open',mapOpen);}
+function setMapOpen(v){
+  if(mapOpen===v)return;mapOpen=v;
+  if(v&&document.pointerLockElement)document.exitPointerLock();
+  applyViewClasses();resize();
+}
 try{if(createOffice3D)O3=createOffice3D({canvas:cv3,W,H,WALLS,FURN,CUBES,ZONES,SPOTS,rayDist});}catch(e){console.warn('Maquette 3D indisponible :',e);O3=null;}
 if(EDITION==='fps')VIEW='fps';
 else try{const v=localStorage.getItem('patron.view');if(v==='2d'||v==='3d')VIEW=v;}catch(_){}
@@ -809,7 +818,7 @@ function setView(v){
   if((v==='3d'||v==='fps')&&!O3){toast('La maquette 3D ne démarre pas sur cet appareil : tu joues sur le plan 2D.','bad');v='2d';}
   if(v==='fps'&&VIEW!=='fps'){const b=meB();FPS.yaw=b?b.a:-Math.PI/2;FPS.pitch=-.12;}
   if(v!=='fps'&&document.pointerLockElement)document.exitPointerLock();
-  VIEW=v;for(const k of ['3d','2d','fps'])app.classList.toggle('view-'+k,v===k);
+  VIEW=v;applyViewClasses();
   if(O3)O3.setMode(v);
   document.querySelectorAll('#viewSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   if(EDITION==='top')try{localStorage.setItem('patron.view',v);}catch(_){}
@@ -851,9 +860,9 @@ function readTheme(){
 }
 function resize(){
   const r=wrap.getBoundingClientRect();view.w=r.width;view.h=r.height;view.dpr=Math.min(2,window.devicePixelRatio||1);
-  if(VIEW!=='2d'&&O3){
+  if(EV()!=='2d'&&O3){
     O3.resize(r.width,r.height,Math.min(1.5,view.dpr));
-    if(VIEW!=='fps')return;
+    if(EV()!=='fps')return;
     // vue patron : le plan sert de mini-carte en bas à gauche
     const mw=Math.max(170,Math.min(300,r.width*.24)),ms=mw/W;
     view.s=ms;view.ox=14;view.oy=Math.round(r.height-66-H*ms);
@@ -872,7 +881,7 @@ function resize(){
 // position à l'écran (par rapport à la scène) d'un point du plan, h = hauteur en mètres
 const _pp={x:0,y:0,vis:true};
 function proj(x,y,h){
-  if(VIEW!=='2d'&&O3)return O3.project(x,y,h,_pp);
+  if(EV()!=='2d'&&O3)return O3.project(x,y,h,_pp);
   _pp.x=view.ox+x*view.s;_pp.y=view.oy+(y-h*15)*view.s;_pp.vis=true;return _pp;
 }
 const initials=n=>{const p=String(n||'?').trim().split(/\s+/);return (p.length>1?p[0][0]+p[1][0]:p[0].slice(0,2)).toUpperCase();};
@@ -1071,7 +1080,7 @@ function L(key,cls,html,x,y,h,dx=0,dy=0,style=''){
 }
 function renderLabels(t){
   LBF++;
-  const is3=VIEW!=='2d'&&O3,fps=VIEW==='fps'&&O3,see=(x,y)=>!fps||seenFPS(x,y);
+  const is3=EV()!=='2d'&&O3,fps=EV()==='fps'&&O3,see=(x,y)=>!fps||seenFPS(x,y);
   // pièces (pas en vue patron : on y est)
   if(!fps)for(const [z,x,dot,name] of [['L',330,'#d9776f','Open space A'],['R',980,'#8f72b5','Open space B']]){
     let n=0,wk=0;for(const e of G.emps)if(e.cube&&e.cube.zone===z){n++;if(e.state==='work')wk++;}
@@ -1135,10 +1144,11 @@ function renderLabels(t){
   for(const [k,o] of LB){if(o.f!==LBF){if(/^(f|pop)\d/.test(k)){o.el.remove();LB.delete(k);}else o.el.style.display='none';}}
 }
 function render(t){
-  if(VIEW!=='2d'&&O3){
-    if(VIEW==='3d'&&mouse.in&&mouse.type==='mouse'&&!drag){const p=O3.pick(mouse.sx,mouse.sy);if(p){mouse.x=p.x;mouse.y=p.y;}}
+  setMapOpen(!!G.placing&&VIEW!=='2d'&&!!O3);
+  if(EV()!=='2d'&&O3){
+    if(EV()==='3d'&&mouse.in&&mouse.type==='mouse'&&!drag){const p=O3.pick(mouse.sx,mouse.sy);if(p){mouse.x=p.x;mouse.y=p.y;}}
     O3.frame(t,RS);
-    if(VIEW==='fps'){render2D(t);updFovMask();}
+    if(EV()==='fps'){render2D(t);updFovMask();}
   }else render2D(t);
   renderLabels(t);
 }
@@ -1185,7 +1195,7 @@ function hud(){
 let lastBan='';
 function renderBanners(){
   const lines=[];
-  if(VIEW==='fps'&&!FPS.locked&&G.started&&!G.over&&overlay.classList.contains('hidden'))lines.push(['#1c8f7e','🖱️ Clique dans la vue pour regarder avec la souris · ZQSD pour marcher · Échap libère la souris']);
+  if(EV()==='fps'&&!FPS.locked&&G.started&&!G.over&&overlay.classList.contains('hidden'))lines.push(['#1c8f7e','🖱️ Clique dans la vue pour regarder avec la souris · ZQSD pour marcher · Échap libère la souris']);
   if(G.busy[ME])lines.push(['#b48cff','🤫 Tu es occupé : personne ne te voit… et ils le savent']);
   if(B.length>1&&G.busy[1-ME])lines.push(['#4f93ff',`📋 ${esc(NET.partner||'Ton associé')} est occupé(e) : un regard en moins`]);
   for(const ev of G.events)lines.push([ev.id==='ceo'?'#4fd38c':'#ff6b57',`${ev.txt} · <b>${Math.ceil(ev.left)} s</b>`]);
@@ -1259,17 +1269,17 @@ $('#emps').addEventListener('mouseleave',()=>{panelHover=null;});
 const _hp={x:0,y:0,vis:true};
 function findHover(){
   if(!mouse.in||mouse.type!=='mouse'||G.placing||drag)return null;
-  if(VIEW!=='2d'&&O3){
-    let best=null,bd=VIEW==='fps'?46:30;
-    for(const e of G.emps){if(!e.cube||(VIEW==='fps'&&!seenFPS(e.x,e.y)))continue;const p=O3.project(e.x,e.y,seatedAt(e)?1.05:1.15,_hp);const d=Math.hypot(p.x-mouse.sx,p.y-mouse.sy);if(d<bd){bd=d;best=e;}}
+  if(EV()!=='2d'&&O3){
+    let best=null,bd=EV()==='fps'?46:30;
+    for(const e of G.emps){if(!e.cube||(EV()==='fps'&&!seenFPS(e.x,e.y)))continue;const p=O3.project(e.x,e.y,seatedAt(e)?1.05:1.15,_hp);const d=Math.hypot(p.x-mouse.sx,p.y-mouse.sy);if(d<bd){bd=d;best=e;}}
     if(best)return best;
   }else{
     let best=null,bd=18;
     for(const e of G.emps){const d=Math.hypot(e.x-mouse.x,e.y-mouse.y);if(d<bd){bd=d;best=e;}}
     if(best)return best;
   }
-  if(VIEW==='fps')for(const c of CUBES)if(c.emp&&seenFPS(c.cx,c.stripY)&&mouse.x>=c.area.x&&mouse.x<=c.area.x+c.area.w&&mouse.y>=c.area.y&&mouse.y<=c.area.y+c.area.h)return c.emp;
-  if(VIEW!=='fps')for(const c of CUBES)if(c.emp&&mouse.x>=c.area.x&&mouse.x<=c.area.x+c.area.w&&mouse.y>=c.area.y&&mouse.y<=c.area.y+c.area.h)return c.emp;
+  if(EV()==='fps')for(const c of CUBES)if(c.emp&&seenFPS(c.cx,c.stripY)&&mouse.x>=c.area.x&&mouse.x<=c.area.x+c.area.w&&mouse.y>=c.area.y&&mouse.y<=c.area.y+c.area.h)return c.emp;
+  if(EV()!=='fps')for(const c of CUBES)if(c.emp&&mouse.x>=c.area.x&&mouse.x<=c.area.x+c.area.w&&mouse.y>=c.area.y&&mouse.y<=c.area.y+c.area.h)return c.emp;
   return null;
 }
 let lastTip='';
@@ -1643,7 +1653,7 @@ async function boot(){
 // écouteurs de la scène (après la création de la maquette)
 for(const el of [cv,cv3]){
   el.addEventListener('pointermove',ev=>{
-    if(VIEW==='fps'&&FPS.locked){FPS.yaw+=ev.movementX*.0025;FPS.pitch=clamp(FPS.pitch-ev.movementY*.002,-1.05,.6);return;}
+    if(EV()==='fps'&&FPS.locked){FPS.yaw+=ev.movementX*.0025;FPS.pitch=clamp(FPS.pitch-ev.movementY*.002,-1.05,.6);return;}
     if(drag&&O3){O3.rotate(-(ev.clientX-drag.x)*.008);O3.tilt((ev.clientY-drag.y)*.005);drag.x=ev.clientX;drag.y=ev.clientY;return;}
     const p=toLogical(ev);mouse.x=p.x;mouse.y=p.y;mouse.in=true;mouse.type=ev.pointerType;mouse.cx=ev.clientX;mouse.cy=ev.clientY;
     if(G.touchHold&&ev.pointerType!=='mouse')G.touchT=p;
@@ -1651,14 +1661,14 @@ for(const el of [cv,cv3]){
   el.addEventListener('pointerleave',()=>{if(!drag)mouse.in=false;});
   el.addEventListener('contextmenu',ev=>ev.preventDefault());
   el.addEventListener('pointerdown',ev=>{
-    if(ev.button===2||ev.button===1){if(VIEW==='3d'&&O3){drag={x:ev.clientX,y:ev.clientY};try{el.setPointerCapture(ev.pointerId);}catch(_){}}ev.preventDefault();return;}
+    if(ev.button===2||ev.button===1){if(EV()==='3d'&&O3){drag={x:ev.clientX,y:ev.clientY};try{el.setPointerCapture(ev.pointerId);}catch(_){}}ev.preventDefault();return;}
     const p=toLogical(ev);mouse.x=p.x;mouse.y=p.y;mouse.in=true;mouse.type=ev.pointerType;
     if(G.paused)return;
-    if(VIEW==='fps'&&!FPS.locked&&ev.pointerType==='mouse'&&!G.placing&&el===cv3){try{const r=cv3.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(_){}return;}
+    if(EV()==='fps'&&!FPS.locked&&ev.pointerType==='mouse'&&!G.placing&&el===cv3){try{const r=cv3.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(_){}return;}
     if(G.placing){placeClick(p);return;}
     if(ev.pointerType!=='mouse'){G.touchT=p;G.touchHold=true;try{el.setPointerCapture(ev.pointerId);}catch(_){}}
   });
-  el.addEventListener('wheel',ev=>{if(VIEW!=='3d'||!O3)return;ev.preventDefault();O3.zoomBy(ev.deltaY<0?1.12:1/1.12);},{passive:false});
+  el.addEventListener('wheel',ev=>{if(EV()!=='3d'||!O3)return;ev.preventDefault();O3.zoomBy(ev.deltaY<0?1.12:1/1.12);},{passive:false});
 }
 addEventListener('pointerup',()=>{G.touchHold=false;drag=null;});
 document.addEventListener('pointerlockchange',()=>{FPS.locked=document.pointerLockElement===cv3;});
