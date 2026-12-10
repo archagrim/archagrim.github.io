@@ -9,7 +9,7 @@ Mes sites et applications, publiés avec GitHub Pages.
 | `3d/` | https://archagrim.github.io/3d/ | Atelier 3D : visionneuse de fichiers 3D (3MF, STL, OBJ, PLY, GLB, FBX, DAE…) en taille réelle (dimensions, échelle par socle, volume de résine). Les fichiers sont lus sur l'ordinateur, rien n'est envoyé en ligne. |
 | `desktop/` | [Atelier3D-setup.exe](https://github.com/archagrim/archagrim.github.io/releases/latest/download/Atelier3D-setup.exe) | Atelier 3D en programme Windows : la même page que `3d/`, emballée avec Tauri. |
 | `godet/` | https://archagrim.github.io/godet/ | Godet : pipette de couleurs pour figurines (photo → peintures Vallejo, AK, Citadel, Army Painter), collection de pots, mélanges en gouttes. Tout reste sur l'appareil. |
-| `patron/` | https://archagrim.github.io/patron/ | L'Œil du Patron : jeu de surveillance de bureau, avec comptes (identifiant + mot de passe), classement par difficulté et mode duo en ligne (Supabase). |
+| `patron/` | https://archagrim.github.io/patron/ | L'Œil du Patron : jeu de surveillance de bureau dans une maquette 3D façon Office Designer, avec comptes (identifiant + mot de passe), classement par difficulté et mode duo en ligne (Supabase). |
 
 ## Installer le Codex sur le téléphone
 
@@ -86,7 +86,9 @@ Chaque nouveau site peut avoir son propre dossier ici et sera publié à `https:
 
 ## L'Œil du Patron
 
-- Jeu dans `patron/index.html` ; adresse et clé publique Supabase dans `patron/config.js` (sans elles, le jeu marche en solo, sans compte ni classement).
+- Design repris de l'Office Designer & Seating Planner : maquette 3D sur tapis de découpe (touche `3`) ou plan 2D (touche `2`), boutique en cartes avec vignettes 3D, carte des tâches, barre d'état.
+- `patron/index.html` : page et styles. `patron/game.js` : logique du jeu, plan 2D et interface. `patron/office3d.js` : maquette Three.js (0.170, chargé depuis jsDelivr) et vignettes. Si WebGL ne démarre pas, le jeu passe tout seul en plan 2D.
+- Adresse et clé publique Supabase dans `patron/config.js` (sans elles, le jeu marche en solo, sans compte ni classement).
 - Base de données : coller une fois `patron/supabase.sql` dans Supabase → **SQL Editor** → **Run**. Tables `patron_players`, `patron_sessions`, `patron_scores`, fermées à tout accès direct : le site passe uniquement par les fonctions `patron_register`, `patron_login`, `patron_me`, `patron_logout`, `patron_submit_score` et `patron_leaderboard`. Les mots de passe sont hachés (bcrypt).
 - Classement : meilleur score de chaque joueur, par mode (`normal`, `hard`, `night`, et `duo_…`). Score = chiffre d'affaires total + 2'000 par objectif du jour atteint + confiance × 100 en cas de victoire.
 - Duo : salon à code de 4 lettres sur un canal Supabase Realtime (`patron-duo-CODE`). L'hôte fait tourner la simulation et envoie l'état 10 fois par seconde ; l'invité envoie sa position, ses coups de gueule et ses achats.
