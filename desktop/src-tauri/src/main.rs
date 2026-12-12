@@ -1,7 +1,8 @@
 // Atelier 3D pour Windows : la page du dossier 3d/ dans une fenêtre, plus un accès direct au disque.
-// Le programme ne fait que lire les dossiers choisis, écrire les images ou vidéos que l'on enregistre, et le fichier des tailles gardées (atelier-3d-tailles.json) des dossiers reliés.
+// Le programme ne fait que lire les dossiers choisis, écrire les images, vidéos et modèles que l'on enregistre, les exports groupés (STL, 3MF) dans le dossier choisi pour eux, sans jamais remplacer un fichier, et le fichier des tailles gardées (atelier-3d-tailles.json) des dossiers reliés.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::UNIX_EPOCH;
@@ -180,6 +181,55 @@ async fn save_file(window: WebviewWindow, request: Request<'_>) -> Result<Option
     ))
 }
 
+/// Export groupé : écrit un modèle STL ou 3MF dans le dossier choisi, sans jamais remplacer un fichier.
+/// Si le nom est pris, le fichier devient « nom (2).stl », « nom (3).stl »… Renvoie le nom donné.
+#[tauri::command]
+async fn save_in_folder(request: Request<'_>) -> Result<String, String> {
+    let InvokeBody::Raw(data) = request.body() else {
+        return Err("contenu manquant".into());
+    };
+    let dir = header(&request, "x-dir");
+    let name = header(&request, "x-name");
+    if name.is_empty() || name.contains(['/', '\\', ':']) || name.starts_with('.') {
+        return Err("nom de fichier refusé".into());
+    }
+    let file = Path::new(&name);
+    let ext = file
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    if ext != "stl" && ext != "3mf" {
+        return Err("seuls les fichiers STL et 3MF sont écrits".into());
+    }
+    let stem = file
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let ext = file.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
+    let folder = Path::new(&dir);
+    if !folder.is_dir() {
+        return Err("dossier introuvable".into());
+    }
+    for k in 1..1000 {
+        let candidate = if k == 1 { name.clone() } else { format!("{stem} ({k}).{ext}") };
+        let target = folder.join(&candidate);
+        // create_new : échoue si le fichier existe déjà, sans jamais l'ouvrir pour l'écraser
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&target) {
+            Ok(mut f) => {
+                if let Err(e) = f.write_all(data) {
+                    drop(f);
+                    let _ = std::fs::remove_file(&target);
+                    return Err(e.to_string());
+                }
+                return Ok(candidate);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Err("trop de fichiers portent déjà ce nom".into())
+}
+
 /// Seul fichier que le programme écrit dans un dossier relié : les tailles gardées des figurines.
 const SIZES_FILE: &str = "atelier-3d-tailles.json";
 
@@ -246,6 +296,7 @@ fn main() {
             read_file,
             pick_folder,
             save_file,
+            save_in_folder,
             read_sizes,
             write_sizes,
             open_url

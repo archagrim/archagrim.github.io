@@ -605,6 +605,29 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .calib-ctrl .btn{width:30px;padding:0;font-size:17px}
 .calib-val{font-size:13px;font-weight:550;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .sheet-actions{display:flex;gap:10px}
+/* Export groupé : la liste des modèles ouverts, à cocher */
+.bexp .sheet{max-width:520px;align-items:stretch;gap:14px}
+.bexp .sheet>p{align-self:center}
+.bexp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink-2);text-align:left}
+.bexp-list{list-style:none;margin:0;padding:4px;max-height:min(40vh,340px);overflow:auto;border-radius:14px;background:var(--fill);text-align:left}
+.bexp-list label{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;font-size:13px;cursor:pointer}
+.bexp-list label:hover{background:var(--fill-hover)}
+.bexp-list input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.bexp-list .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.bexp-list .t{font-size:11.5px;color:var(--ink-3);white-space:nowrap}
+.bexp-list .t.ok{color:var(--ok)}
+.bexp-list .t.warn{color:var(--warn)}
+.bexp-list .t.err{color:var(--danger)}
+.bexp-list li.off label{cursor:default;opacity:.55}
+.bexp-opts{text-align:left}
+.bexp-opts .row-btns{margin-top:10px}
+.bexp-opts .foot{max-width:none}
+.bexp-prog{text-align:left}
+.bexp-prog .bar{height:6px;border-radius:3px;background:var(--fill-hover);overflow:hidden}
+.bexp-prog .bar i{display:block;height:100%;width:0;border-radius:3px;background:var(--accent);transition:width .3s var(--ease)}
+.bexp-prog p{margin:8px 0 0;max-width:none;font-size:12.5px;color:var(--ink-2)}
+.bexp-prog p.warn{color:var(--warn)}
+.bexp .sheet-actions{justify-content:center}
 
 /* Progression dans la vignette */
 @property --p{syntax:"<number>";inherits:false;initial-value:0}
@@ -1229,8 +1252,8 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
   <div class="card-b" id="cb-export"><div class="card-in">
       <label class="slider"><span>Copies</span><input id="expCopies" type="range" min="1" max="12" step="1" value="1"><output id="expCopiesOut">1</output></label>
       <p class="foot tight" id="expCopiesNote" hidden></p>
-      <div class="stack"><button class="btn wide" id="stlBtn" type="button" disabled><svg aria-hidden="true"><use href="#i-download"/></svg><span>Exporter en STL</span></button><button class="btn wide" id="mfBtn" type="button" disabled><svg aria-hidden="true"><use href="#i-download"/></svg><span>Exporter en 3MF</span></button></div>
-      <p class="foot help">Le modèle tel qu'il est affiché : à l'échelle choisie, socle coupé, tiges et réparations comprises, prêt pour votre slicer. Le 3MF est plus léger que le STL et garde la figurine et ses tiges en un seul objet. « Copies » range plusieurs exemplaires en grille sur le plateau de la Saturn 4 Ultra 16K (211,7 × 118,4 mm, 3 mm d'écart), supports compris : pratique pour imprimer une unité entière d'un coup, comme le « Tableau » de SatelLite.</p>
+      <div class="stack"><button class="btn wide" id="stlBtn" type="button" disabled><svg aria-hidden="true"><use href="#i-download"/></svg><span>Exporter en STL</span></button><button class="btn wide" id="mfBtn" type="button" disabled><svg aria-hidden="true"><use href="#i-download"/></svg><span>Exporter en 3MF</span></button><button class="btn wide" id="bexpBtn" type="button"><svg aria-hidden="true"><use href="#i-download"/></svg><span>Exporter plusieurs modèles…</span></button></div>
+      <p class="foot help">Le modèle tel qu'il est affiché : à l'échelle choisie, socle coupé, tiges et réparations comprises, prêt pour votre slicer. Le 3MF est plus léger que le STL et garde la figurine et ses tiges en un seul objet. « Copies » range plusieurs exemplaires en grille sur le plateau de la Saturn 4 Ultra 16K (211,7 × 118,4 mm, 3 mm d'écart), supports compris : pratique pour imprimer une unité entière d'un coup, comme le « Tableau » de SatelLite. « Exporter plusieurs modèles » enregistre d'un coup un fichier par modèle ouvert, chacun avec sa taille, son socle et ses supports, dans le dossier de votre choix ; un fichier du même nom déjà présent n'est jamais remplacé.</p>
   </div></div>
 </section>
 <section class="card" id="card-share" data-card="share">
@@ -1270,6 +1293,29 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
     <div class="sheet-actions">
       <button class="btn" id="calibReset" type="button">Réinitialiser</button>
       <button class="btn primary" id="calibDone" type="button">Terminé</button>
+    </div>
+  </div>
+</div>
+
+<div class="calib bexp" id="bexp" hidden role="dialog" aria-modal="true" aria-labelledby="bexpTitle">
+  <div class="sheet">
+    <h2 id="bexpTitle">Exporter plusieurs modèles</h2>
+    <p>Un fichier par modèle, chacun tel qu'il est réglé : taille, socle, tiges et supports. Ils sont enregistrés ensemble dans le dossier de votre choix.</p>
+    <div class="bexp-head"><span id="bexpCount"></span><button class="btn plain" id="bexpAll" type="button">Tout décocher</button></div>
+    <ul class="bexp-list" id="bexpList" aria-label="Modèles à exporter"></ul>
+    <div class="bexp-opts" id="bexpOpts">
+      <div class="segfull seg2" role="group" aria-label="Format des fichiers">
+        <button type="button" data-bfmt="stl" aria-pressed="false">STL</button>
+        <button type="button" data-bfmt="3mf" aria-pressed="true">3MF</button>
+      </div>
+      <label class="slider"><span>Copies</span><input id="bexpCopies" type="range" min="1" max="12" step="1" value="1"><output id="bexpCopiesOut">1</output></label>
+      <div class="row-btns"><button class="btn plain" id="bexpSup" type="button" aria-pressed="false">Placer les supports manquants</button></div>
+      <p class="foot" id="bexpNote"></p>
+    </div>
+    <div class="bexp-prog" id="bexpProg" hidden><div class="bar"><i id="bexpBar"></i></div><p id="bexpStep" role="status"></p></div>
+    <div class="sheet-actions">
+      <button class="btn" id="bexpCancel" type="button">Annuler</button>
+      <button class="btn primary" id="bexpGo" type="button">Choisir le dossier et exporter</button>
     </div>
   </div>
 </div>
@@ -3748,28 +3794,29 @@ function renderCopies() {
 }
 $('expCopies').addEventListener('input', renderCopies);
 
-async function exportSTL() {
-  const it = shownItem();
-  if (!it || !it.data || it.editing) return;
-  const s = it.scale, title = baseName(it.name), rods = rodTriangles(it);
+// Fichiers STL d'un modèle prêt, tel qu'il est réglé : [{ name, blob, desc }]
+function stlFiles(it, n) {
+  const s = it.scale, title = baseName(it.name), cs = n > 1 ? ' - ' + n + ' copies' : '';
   const sx = supExport(it);
   if (sx) {
     // avec les supports : la figurine penchée sur son radeau, prête à imprimer telle quelle (socle à part : second fichier)
-    const n = copiesWanted(), cs = n > 1 ? ' - ' + n + ' copies' : '';
-    await saveBlob(stlBlob(gridCopies(sx.fig, n, 1), 1, title + ' supports'), exportFileName(it, sx.base ? 'figurine' : '') + ' - supports' + cs + '.stl', 'Modèle STL avec supports', 'model/stl', 'stl');
-    if (sx.base) await saveBlob(stlBlob(gridCopies([sx.base], n, 1), 1, title + ' socle'), exportFileName(it, 'socle') + cs + '.stl', 'Socle STL', 'model/stl', 'stl');
-    return;
+    const out = [{ name: exportFileName(it, sx.base ? 'figurine' : '') + ' - supports' + cs + '.stl', blob: stlBlob(gridCopies(sx.fig, n, 1), 1, title + ' supports'), desc: 'Modèle STL avec supports' }];
+    if (sx.base) out.push({ name: exportFileName(it, 'socle') + cs + '.stl', blob: stlBlob(gridCopies([sx.base], n, 1), 1, title + ' socle'), desc: 'Socle STL' });
+    return out;
   }
-  const sp = splitBase(it);
-  const n = copiesWanted(), cs = n > 1 ? ' - ' + n + ' copies' : '';
-  if (!sp) {
-    saveBlob(stlBlob(gridCopies([{ pos: it.data.pos, idx: it.data.idx }, ...rods], n, s), s, title), exportFileName(it) + cs + '.stl', 'Modèle STL', 'model/stl', 'stl');
-    return;
-  }
+  const rods = rodTriangles(it), sp = splitBase(it);
+  if (!sp) return [{ name: exportFileName(it) + cs + '.stl', blob: stlBlob(gridCopies([{ pos: it.data.pos, idx: it.data.idx }, ...rods], n, s), s, title), desc: 'Modèle STL' }];
   // deux fichiers : la figurine posée au sol (bout des tenons), puis le socle
   for (const r of rods) r.dy = sp.fig.dy;
-  await saveBlob(stlBlob(gridCopies([sp.fig, ...rods], n, s), s, title), exportFileName(it, 'figurine') + cs + '.stl', 'Figurine STL', 'model/stl', 'stl');
-  await saveBlob(stlBlob(gridCopies([sp.base], n, s), s, title + ' socle'), exportFileName(it, 'socle') + cs + '.stl', 'Socle STL', 'model/stl', 'stl');
+  return [
+    { name: exportFileName(it, 'figurine') + cs + '.stl', blob: stlBlob(gridCopies([sp.fig, ...rods], n, s), s, title), desc: 'Figurine STL' },
+    { name: exportFileName(it, 'socle') + cs + '.stl', blob: stlBlob(gridCopies([sp.base], n, s), s, title + ' socle'), desc: 'Socle STL' },
+  ];
+}
+async function exportSTL() {
+  const it = shownItem();
+  if (!it || !it.data || it.editing) return;
+  for (const f of stlFiles(it, copiesWanted())) await saveBlob(f.blob, f.name, f.desc, 'model/stl', 'stl');
 }
 $('stlBtn').addEventListener('click', exportSTL);
 
@@ -3806,6 +3853,17 @@ function exportFileName(it, part = '') {
 function export3MF() {
   const it = shownItem();
   if (!it || !it.data || it.editing || it.exporting) return;
+  const label = $('mfBtn').querySelector('span');
+  it.exporting = true;
+  label.textContent = 'Préparation du 3MF…';
+  const f = mfFile(it, copiesWanted());
+  const done = () => { it.exporting = false; label.textContent = 'Exporter en 3MF'; };
+  f.blob.then(done, done);
+  saveBlob(f.blob, f.name, 'Modèle 3MF', 'model/3mf', '3mf');
+}
+$('mfBtn').addEventListener('click', export3MF);
+// Fichier 3MF d'un modèle prêt : { name, blob } ; blob est une promesse, le fichier se compresse dans un worker
+function mfFile(it, n) {
   const off = it.orig && it.offset ? it.offset : [0, 0, 0];
   const sp = splitBase(it), sx = supExport(it);
   let parts, groups = null, names = null, scale3 = it.scale;
@@ -3825,7 +3883,6 @@ function export3MF() {
     groups = [fig.map((m, k) => k), [fig.length]];
     names = [baseName(it.name), 'Socle ' + baseLabel(it.edit.base)];
   }
-  const n = copiesWanted();
   if (n > 1) {
     // chaque exemplaire devient un objet à part (ou ses groupes, recopiés), décalé en grille sur le plateau
     const per = parts.length, g0 = groups || [parts.map((m, k) => k)], n0 = names || [baseName(it.name)];
@@ -3833,23 +3890,17 @@ function export3MF() {
     groups = []; names = [];
     for (let c = 0; c < n; c++) g0.forEach((g, k) => { groups.push(g.map(i => i + c * per)); names.push(n0[k] + ' ' + (c + 1)); });
   }
-  const label = $('mfBtn').querySelector('span');
-  it.exporting = true;
-  label.textContent = 'Préparation du 3MF…';
-  const ready = new Promise((resolve, reject) => {
+  const blob = new Promise((resolve, reject) => {
     const w = new Worker('./parser.js', { type: 'module' });
-    const done = () => { w.terminate(); it.exporting = false; label.textContent = 'Exporter en 3MF'; };
     w.onmessage = (e) => {
-      if (e.data.type === 'exported') { done(); resolve(new Blob([e.data.zip], { type: 'model/3mf' })); }
-      else if (e.data.type === 'error') { done(); reject(new Error(e.data.message)); }
+      if (e.data.type === 'exported') { w.terminate(); resolve(new Blob([e.data.zip], { type: 'model/3mf' })); }
+      else if (e.data.type === 'error') { w.terminate(); reject(new Error(e.data.message)); }
     };
-    w.onerror = (e) => { e.preventDefault(); done(); reject(new Error('le fichier n\'a pas pu être préparé')); };
+    w.onerror = (e) => { e.preventDefault(); w.terminate(); reject(new Error('le fichier n\'a pas pu être préparé')); };
     w.postMessage({ op: 'export3mf', parts, scale: scale3, title: baseName(it.name), groups, names }, parts.flatMap(p => p.col ? [p.pos.buffer, p.idx.buffer, p.col.buffer] : [p.pos.buffer, p.idx.buffer]));
   });
-  ready.catch(() => {});
-  saveBlob(ready, exportFileName(it) + (sx ? ' - supports' : '') + (n > 1 ? ' - ' + n + ' copies' : '') + '.3mf', 'Modèle 3MF', 'model/3mf', '3mf');
+  return { name: exportFileName(it) + (sx ? ' - supports' : '') + (n > 1 ? ' - ' + n + ' copies' : '') + '.3mf', blob, desc: 'Modèle 3MF' };
 }
-$('mfBtn').addEventListener('click', export3MF);
 
 // ---------- Supports automatiques (impression résine) ----------
 // Calculés en arrière-plan par supports.js, dans le repère d'impression : millimètres, plateau à y = 0.
@@ -5655,6 +5706,225 @@ for (const [id, key] of [['sculptSize', 'size'], ['sculptForce', 'force']]) {
 }
 renderSculptControls();
 
+// ---------- Export groupé : un fichier par modèle, plusieurs modèles d'un coup, dans un dossier choisi ----------
+const BEXP_KEY = 'atelier3d.bexp';
+const bexpPrefs = (() => { try { return JSON.parse(localStorage.getItem(BEXP_KEY)) || {}; } catch (e) { return {}; } })();
+const saveBexpPrefs = () => { try { localStorage.setItem(BEXP_KEY, JSON.stringify(bexpPrefs)); } catch (e) { /* stockage indisponible */ } };
+const bexp = $('bexp');
+const bexpSel = new Set();     // modèles cochés
+let bexpRun = null;            // { stop } : export en cours
+let bexpOpener = null;
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const bexpFmt = () => (bexpPrefs.fmt === 'stl' ? 'stl' : '3mf');
+const bexpCopies = () => Math.max(1, Math.min(12, Number($('bexpCopies').value) || 1));
+// supports voulus pour ce modèle : déjà placés (et affichés), ou à placer si l'option est choisie
+const supWanted = (it) => !!(it.sup && it.sup.show && it.sup.res);
+function bexpTag(it) {
+  if (it.status === 'error') return ['illisible', 'err'];
+  if (supWanted(it)) return ['avec supports', 'ok'];
+  if (bexpPrefs.sup) return ['supports à placer', 'warn'];
+  return ['sans supports', ''];
+}
+// même ordre que la liste des fichiers : ceux de la recherche d'abord, puis les autres
+function bexpOrder() { const vis = visibleOrder(), seen = new Set(vis); return vis.concat(items.filter(it => !seen.has(it))); }
+function renderBexp() {
+  const list = $('bexpList');
+  list.textContent = '';
+  for (const it of bexpOrder()) {
+    const li = document.createElement('li'), lab = document.createElement('label'), cb = document.createElement('input');
+    const off = it.status === 'error';
+    cb.type = 'checkbox'; cb.checked = !off && bexpSel.has(it.id); cb.disabled = off || !!bexpRun;
+    cb.addEventListener('change', () => { if (cb.checked) bexpSel.add(it.id); else bexpSel.delete(it.id); renderBexpInfo(); });
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = baseName(it.name); n.title = it.name;
+    const [tag, cls] = bexpTag(it);
+    const t = document.createElement('span'); t.className = 't' + (cls ? ' ' + cls : ''); t.textContent = tag;
+    lab.append(cb, n, t); li.append(lab);
+    if (off) li.className = 'off';
+    list.append(li);
+  }
+  for (const b of bexp.querySelectorAll('[data-bfmt]')) b.setAttribute('aria-pressed', String(b.dataset.bfmt === bexpFmt()));
+  $('bexpSup').setAttribute('aria-pressed', String(!!bexpPrefs.sup));
+  renderBexpInfo();
+}
+function renderBexpInfo() {
+  const chosen = items.filter(it => bexpSel.has(it.id) && it.status !== 'error');
+  const all = items.filter(it => it.status !== 'error');
+  $('bexpCount').textContent = chosen.length + ' sur ' + pl(all.length, 'modèle ouvert', 'modèles ouverts');
+  $('bexpAll').textContent = chosen.length === all.length ? 'Tout décocher' : 'Tout cocher';
+  $('bexpAll').disabled = !!bexpRun || !all.length;
+  const n = bexpCopies(), fmtName = bexpFmt() === 'stl' ? 'STL' : '3MF';
+  $('bexpCopiesOut').textContent = String(n);
+  const sup = bexpPrefs.sup
+    ? 'Les modèles qui n\'ont pas encore de supports en reçoivent avec vos réglages du volet Impression (type de figurine choisi d\'après la taille, inclinaison automatique).'
+    : 'Les modèles sans supports partent sans supports ; ceux qui en ont les gardent.';
+  const apart = bexpFmt() === 'stl' && chosen.some(it => it.edit && it.edit.base && it.edit.base.apart) ? ' Un socle imprimé à part donne un second fichier STL.' : '';
+  $('bexpNote').textContent = (chosen.length ? pl(chosen.length, 'fichier', 'fichiers') + ' ' + fmtName + (n > 1 ? ', ' + n + ' exemplaires dans chacun' : '') + '. ' : '') + sup + apart;
+  $('bexpGo').disabled = !!bexpRun || !chosen.length;
+}
+function openBexp(e) {
+  if (!items.length) { toast('Ouvrez d\'abord des modèles, puis exportez-les ensemble.'); return; }
+  bexpOpener = e && e.currentTarget;
+  if (!bexpRun) {
+    // cochés d'office : les modèles montrés dans la liste (tous, ou ceux de la recherche)
+    bexpSel.clear();
+    for (const it of visibleOrder()) if (it.status !== 'error') bexpSel.add(it.id);
+    $('bexpProg').hidden = true; $('bexpOpts').hidden = false;
+    $('bexpCancel').textContent = 'Annuler';
+  }
+  renderBexp();
+  bexp.hidden = false;
+  $('bexpGo').focus();
+}
+function closeBexp() {
+  if (bexpRun) return;
+  bexp.hidden = true;
+  if (bexpOpener && bexpOpener.isConnected) bexpOpener.focus();
+}
+$('bexpBtn').addEventListener('click', openBexp);
+bexp.addEventListener('click', (e) => { if (e.target === bexp) closeBexp(); });
+$('bexpCancel').addEventListener('click', () => { if (bexpRun) { bexpRun.stop = true; $('bexpCancel').disabled = true; $('bexpStep').textContent = 'Arrêt après le fichier en cours…'; } else closeBexp(); });
+$('bexpAll').addEventListener('click', () => {
+  const all = items.filter(it => it.status !== 'error');
+  const every = all.every(it => bexpSel.has(it.id));
+  bexpSel.clear();
+  if (!every) for (const it of all) bexpSel.add(it.id);
+  renderBexp();
+});
+for (const b of bexp.querySelectorAll('[data-bfmt]')) b.addEventListener('click', () => { bexpPrefs.fmt = b.dataset.bfmt; saveBexpPrefs(); renderBexp(); });
+$('bexpSup').addEventListener('click', () => { bexpPrefs.sup = !bexpPrefs.sup; saveBexpPrefs(); renderBexp(); });
+$('bexpCopies').addEventListener('input', renderBexpInfo);
+
+// Attend qu'un modèle soit lu (et ses retouches refaites), en le réveillant s'il était en veille
+async function bexpWake(it, run) {
+  for (;;) {
+    if (run.stop) return false;
+    if (!items.includes(it)) throw new Error('fichier fermé entre-temps');
+    if (it.status === 'error') throw new Error(it.error || 'fichier illisible');
+    if (it.status === 'sleeping') { it.status = 'queued'; updateCard(it); pump(); }
+    if (it.status === 'ready' && it.data && !it.editing) return true;
+    await sleep(120);
+  }
+}
+// Supports d'un modèle qui n'est pas forcément affiché : même calcul que « Placer les supports », dans un worker à part
+async function bexpSupports(it, run) {
+  const S = supState(it);
+  while (S.busy && !run.stop) await sleep(150);     // calcul déjà lancé sur le modèle affiché
+  if (run.stop || (S.show && supFresh(it))) return;
+  const src = supSource(it);
+  if (S.data !== it.data) {
+    const same = S.data && S.data.pos.length === it.data.pos.length;
+    if (!same) { S.adds = []; S.dels = []; S.protect = null; }
+    S.data = it.data; S.res = null;
+    if (single && single.it === it) supClear();
+  }
+  if (S.presetAuto) { const p = presetFor(it.stats.h * it.scale); if (p !== S.preset) { S.preset = p; S.lift = PRESETS[p].lift; } }
+  const prm = supPrm(S), c = (S.res && S.res.data === it.data) ? S.res.c : supCenter(src);
+  const auto = !S.res && !S.manual, prot = S.protect ? S.protect.subarray(0, src.V) : null;
+  const data = it.data, scale = it.scale;
+  S.busy = true;
+  if (single && single.it === it) renderSupUI();
+  let m;
+  try {
+    m = await new Promise((resolve, reject) => {
+      const w = new Worker('./supports.js', { type: 'module' });
+      const watch = setInterval(() => { if (run.stop) end(resolve, null); }, 200);
+      function end(fn, v) { clearInterval(watch); w.terminate(); fn(v); }
+      w.onmessage = (e) => { const d = e.data; if (d.seq !== 1) return; if (d.type === 'built') end(resolve, d); else if (d.type === 'error') end(reject, new Error(d.message)); };
+      w.onerror = (e) => { e.preventDefault(); end(reject, new Error('le calcul des supports a échoué')); };
+      const pos = src.pos.slice(), idx = src.idx.slice();
+      w.postMessage({ op: 'load', seq: 0, pos, idx }, [pos.buffer, idx.buffer]);
+      w.postMessage({ op: 'build', seq: 1, prm, auto, tilt: S.tilt, az: S.az, c, s: scale, protect: prot, adds: S.adds, dels: S.dels, hollow: S.hollow ? { wall: S.wall, hole: S.hole } : null });
+    });
+  } finally {
+    S.busy = false;
+    if (single && single.it === it) renderSupUI();
+  }
+  if (!m || it.data !== data || it.scale !== scale) return;      // arrêté, ou modèle changé pendant le calcul
+  S.tilt = m.tilt; S.az = m.az;
+  S.res = { pos: m.pos, idx: m.idx, sid: m.sid, contacts: m.contacts, fails: m.fails, stats: m.stats, vol: m.vol, ty: m.ty, c, s: scale, data, tilt: m.tilt, az: m.az, lift: S.lift, spacing: prm.spacing, model: m.model || null, holes: m.holes || [] };
+  S.scale = scale; S.show = true;
+  if (single && single.it === it) { supRender(); renderSupUI(); }
+}
+// Écrit un fichier dans le dossier choisi sans jamais en remplacer un : « nom (2).stl » si le nom est pris
+async function bexpWrite(dir, name, blob) {
+  if (dir && dir.disk) {
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    return desktop.invoke('save_in_folder', buf, { headers: { 'x-dir': encodeURIComponent(dir.path), 'x-name': encodeURIComponent(name) } });
+  }
+  if (dir && dir.getFileHandle) {
+    const dot = name.lastIndexOf('.'), stem = name.slice(0, dot), ext = name.slice(dot);
+    for (let k = 1; k < 1000; k++) {
+      const n = k === 1 ? name : stem + ' (' + k + ')' + ext;
+      let taken = true;
+      try { await dir.getFileHandle(n); } catch (e) { if (e && e.name === 'NotFoundError') taken = false; else if (!(e && e.name === 'TypeMismatchError')) throw e; }
+      if (taken) continue;
+      const h = await dir.getFileHandle(n, { create: true });
+      const w = await h.createWritable(); await w.write(blob); await w.close();
+      return n;
+    }
+    throw new Error('trop de fichiers portent déjà ce nom');
+  }
+  // navigateur sans choix de dossier : des téléchargements, l'un après l'autre
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  await sleep(450);
+  return name;
+}
+$('bexpGo').addEventListener('click', async () => {
+  if (bexpRun) return;
+  const list = bexpOrder().filter(it => bexpSel.has(it.id) && it.status !== 'error');
+  if (!list.length) return;
+  let dir = null;
+  if (window.showDirectoryPicker) {
+    try { dir = await window.showDirectoryPicker({ id: 'atelier3d-export', mode: 'readwrite', startIn: 'downloads' }); }
+    catch (e) { if (e && e.name === 'AbortError') return; toast('<strong>Dossier inaccessible.</strong> ' + esc(String(e && e.message || e))); return; }
+  }
+  const fmt = bexpFmt(), n = bexpCopies(), addSup = !!bexpPrefs.sup;
+  const run = { stop: false };
+  bexpRun = run;
+  $('bexpOpts').hidden = true; $('bexpProg').hidden = false;
+  $('bexpStep').className = '';
+  $('bexpCancel').textContent = 'Arrêter'; $('bexpCancel').disabled = false;
+  renderBexp();
+  const bar = $('bexpBar'), step = (k, f, text) => { bar.style.width = (100 * (k + f) / list.length).toFixed(1) + '%'; $('bexpStep').textContent = text; };
+  const saved = [], failed = [];
+  for (let k = 0; k < list.length && !run.stop; k++) {
+    const it = list[k], title = baseName(it.name), where = ' (' + (k + 1) + ' sur ' + list.length + ')';
+    it.pinned = true;
+    try {
+      step(k, 0, title + ' : lecture' + where);
+      if (!(await bexpWake(it, run))) break;
+      if (supWanted(it) ? !supFresh(it) : addSup) {
+        step(k, 0.2, title + ' : placement des supports' + where);
+        await bexpSupports(it, run);
+        if (run.stop) break;
+        if (!supWanted(it) || !supFresh(it)) throw new Error('supports impossibles');
+      }
+      step(k, 0.7, title + ' : écriture' + where);
+      const files = fmt === 'stl' ? stlFiles(it, n) : [mfFile(it, n)];
+      it.pinned = false;
+      for (const f of files) saved.push(await bexpWrite(dir, f.name, await f.blob));
+    } catch (e) {
+      failed.push(title + ' : ' + String(e && e.message || e));
+    } finally { it.pinned = false; }
+    step(k + 1, 0, '');
+  }
+  enforceBudget();
+  bexpRun = null;
+  const place = dir && dir.name ? ' dans « ' + dir.name + ' »' : dir ? '' : ' dans les téléchargements';
+  let msg = saved.length ? pl(saved.length, 'fichier enregistré', 'fichiers enregistrés') + place + '.' : 'Aucun fichier enregistré.';
+  if (run.stop) msg += ' Export arrêté.';
+  if (failed.length) msg += ' ' + pl(failed.length, 'modèle n\'a pas pu être exporté', 'modèles n\'ont pas pu être exportés') + ' : ' + failed.join(' ; ') + '.';
+  $('bexpStep').textContent = msg;
+  $('bexpStep').className = failed.length ? 'warn' : '';
+  $('bexpCancel').textContent = 'Fermer'; $('bexpCancel').disabled = false;
+  renderBexp();
+  $('bexpOpts').hidden = false;
+  toast('<strong>Export groupé :</strong> ' + esc(msg));
+});
+
 // ---------- Capture et vidéo ----------
 // blob : un Blob, ou une promesse de Blob (l'emplacement se choisit alors tout de suite, pendant que le fichier se prépare)
 async function saveBlob(blob, name, desc, mime, ext) {
@@ -5866,7 +6136,7 @@ function enforceBudget() {
   let total = items.reduce((s, it) => s + bytesOf(it), 0);
   if (total <= MEMORY_BUDGET) return;
   const onScreen = new Set(entries().map(e => e.it));
-  const candidates = items.filter(it => it.data && !it.painted && it.id !== activeId && it.id !== shownId && !onScreen.has(it)).sort((a, b) => a.lastUsed - b.lastUsed);
+  const candidates = items.filter(it => it.data && !it.painted && !it.pinned && it.id !== activeId && it.id !== shownId && !onScreen.has(it)).sort((a, b) => a.lastUsed - b.lastUsed);
   for (const it of candidates) {
     if (total <= MEMORY_BUDGET) break;
     total -= bytesOf(it);
@@ -6315,6 +6585,7 @@ function step(delta) {
 
 document.addEventListener('keydown', (e) => {
   if (!calib.hidden) { if (e.key === 'Escape') closeCalib(); return; }
+  if (!bexp.hidden) { if (e.key === 'Escape' && !bexpRun) closeBexp(); return; }
   if (cutMode && e.key === 'Escape' && !e.target.closest?.('input')) { endCut(); return; }
   if (view === 'library' && e.key === 'Escape') {
     if (lib.expanded) collapseAlbum(); else if (lib.sel.size) { lib.sel.clear(); refreshSelection(); } else goUp();
