@@ -19,14 +19,19 @@ import { hollowShell, drillHoles, findCups } from './hollow.js';
 import earcut from './lib/earcut.js';
 
 export const PRESETS = {
-  mini: { name: 'Miniature', tip: 0.27, tipLen: 1.0, shaft: 0.6, spacing: 1.5, lift: 4, raft: 0.8, heavyTip: 0.4, heavyShaft: 0.95, merge: 2.2, low: 2 },
-  fig: { name: 'Figurine', tip: 0.32, tipLen: 1.5, shaft: 0.8, spacing: 2.0, lift: 5, raft: 1.0, heavyTip: 0.5, heavyShaft: 1.3, merge: 3, low: 3 },
-  big: { name: 'Grande pièce', tip: 0.42, tipLen: 2.0, shaft: 1.1, spacing: 2.6, lift: 6, raft: 1.3, heavyTip: 0.65, heavyShaft: 1.8, merge: 4, low: 4 },
+  // Calés sur SatelLite (EVO 30–60 mm : pointe 0,32 mm, 2 mm d'écart, 50°, 5 mm sous la figurine) et sur les
+  // colonnes conseillées par Phrozen pour un écran de 9 à 13 pouces (0,8 à 1,2 mm) : des figurines imprimées avec
+  // des supports plus légers sont tombées en cours d'impression.
+  mini: { name: 'Miniature', tip: 0.3, tipLen: 1.0, shaft: 0.75, spacing: 1.6, lift: 5, raft: 0.9, heavyTip: 0.45, heavyShaft: 1.15, merge: 2.2, low: 3 },
+  fig: { name: 'Figurine', tip: 0.34, tipLen: 1.4, shaft: 0.95, spacing: 2.0, lift: 5, raft: 1.0, heavyTip: 0.55, heavyShaft: 1.5, merge: 3, low: 4 },
+  big: { name: 'Grande pièce', tip: 0.44, tipLen: 2.0, shaft: 1.25, spacing: 2.5, lift: 6, raft: 1.3, heavyTip: 0.7, heavyShaft: 2.0, merge: 4, low: 5 },
 };
 export const FORCES = {
-  light: { k: 0.85, sp: 1.2, angle: 42 },
-  normal: { k: 1, sp: 1, angle: 50 },
-  strong: { k: 1.18, sp: 0.85, angle: 57 },
+  // « Légers » reste au niveau des supports de SatelLite : avec 42° et 20 % d'écart en plus, une figurine de
+  // 58 mm n'avait plus qu'un tiers des supports (141 au lieu de 439) et elle est tombée.
+  light: { k: 0.92, sp: 1.08, angle: 48 },
+  normal: { k: 1, sp: 1, angle: 52 },
+  strong: { k: 1.15, sp: 0.85, angle: 58 },
 };
 export const TIP_MIN = 0.25;
 // Un îlot qui reste seul plus haut que cela (environ 5 couches de 50 µm) manquerait vraiment à l'impression
@@ -321,7 +326,9 @@ export function bestPose(M, protect, prm) {
   const w = triWeights(M, protect), { T, tn, area, total } = M;
   const cosA = Math.cos(prm.angle * Math.PI / 180);
   let best = null;
-  for (const tilt of [20, 25, 30, 35, 40, 45, 50, 55]) {
+  // pente de 25 à 45° : plus couchée, la figurine demande moins de supports mais pèse de travers sur des colonnes
+  // longues et penchées (les figurines tombées l'avaient été à 45–55°)
+  for (const tilt of [25, 30, 35, 40, 45]) {
     for (let az = 0; az < 360; az += 45) {
       const R = poseMatrix(tilt, az), r0 = R[3], r1 = R[4], r2 = R[5];
       let cost = 0;
@@ -394,6 +401,8 @@ class PointHash {
 const DOWNV = [0, -1, 0];
 const BRANCH = 35 * Math.PI / 180;     // pente maximale d'une branche par rapport à la verticale
 const STEEP = 50 * Math.PI / 180;      // coude plus couché, quand la place manque sous la figurine
+const BENDS = [[1.5, BRANCH], [3, BRANCH], [5, BRANCH], [8, BRANCH]];
+const BENDS_WIDE = [...BENDS, [2, STEEP], [4, STEEP], [7, STEEP]];
 
 function buildMesh() {
   const pos = new Grow(Float32Array, 1 << 16), idx = new Grow(Uint32Array, 1 << 16), sid = new Grow(Int32Array, 1 << 14);
@@ -736,9 +745,10 @@ function makeSupports(M, X, prm, protect, adds, dels, extra) {
   };
   // wide : 0 = directions habituelles ; 1 = seulement celles qu'on n'a pas encore essayées ; 2 = toutes
   const dirsFor = (n, wide = 0) => {
-    // direction idéale de la pointe : à mi-chemin entre la normale et la verticale, à 50° au plus de la verticale
+    // direction idéale de la pointe : à mi-chemin entre la normale et la verticale, à 40° au plus de la verticale
+    // (une pointe plus couchée travaille en flexion à chaque décollement)
     let d0 = unit(add(n, DOWNV));
-    const maxA = 50 * Math.PI / 180;
+    const maxA = 40 * Math.PI / 180;
     const ang = Math.acos(Math.max(-1, Math.min(1, -d0[1])));
     if (ang > maxA) { const h = unit([d0[0], 0, d0[2]]); d0 = [h[0] * Math.sin(maxA), -Math.cos(maxA), h[2] * Math.sin(maxA)]; }
     const out = wide === 1 ? [] : [d0];
@@ -769,7 +779,8 @@ function makeSupports(M, X, prm, protect, adds, dels, extra) {
         if (!tipClear(c, d, L, T0, s.shaftR)) continue;
         if (segClear(T0, [T0[0], raftTop, T0[2]], s.shaftR + clear)) return { d, T: T0 };
         const h0 = Math.atan2(c.n[2], c.n[0]);
-        for (const [k, slope] of [[1.5, BRANCH], [3, BRANCH], [5, BRANCH], [8, BRANCH], [2, STEEP], [4, STEEP], [7, STEEP]]) {
+        // coude à 35° de la verticale ; le coude plus couché (50°) seulement au second passage, faute de mieux
+        for (const [k, slope] of wide ? BENDS_WIDE : BENDS) {
           for (let j = 0; j < 8; j++) {
             const a = h0 + (j % 2 ? -1 : 1) * Math.ceil(j / 2) * Math.PI / 4;
             const Q = [T0[0] + Math.cos(a) * k, T0[1] - k / Math.tan(slope), T0[2] + Math.sin(a) * k];
@@ -865,8 +876,9 @@ function makeSupports(M, X, prm, protect, adds, dels, extra) {
     tipOf(s);
     if (s.Q) { link(s.T, s.Q, s.shaftR, s.sid); geo.ball(s.Q, s.shaftR * 1.05, s.sid); }
   }
-  for (let pass = 0; pass < 2 && prm.merge > 0; pass++) {
-    const R2 = prm.merge * (pass ? 1.5 : 1);
+  // une seule fois : chaque réunion penche deux colonnes de 35°, et moins de colonnes portent tout le poids
+  for (let pass = 0; pass < 1 && prm.merge > 0; pass++) {
+    const R2 = prm.merge;
     const pairs = [];
     for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length; j++) {
       const a = cols[i].top, b = cols[j].top;
@@ -881,7 +893,8 @@ function makeSupports(M, X, prm, protect, adds, dels, extra) {
       const J = [(a.top[0] + b.top[0]) / 2, 0, (a.top[2] + b.top[2]) / 2];
       J[1] = Math.min(a.top[1], b.top[1]) - (dxz / 2) / Math.tan(BRANCH) - 0.3;
       if (J[1] < raftTop + 3) continue;
-      const r = Math.min(Math.max(a.r, b.r) * 1.6, Math.sqrt(a.r * a.r + b.r * b.r));
+      // la colonne réunie est un peu plus épaisse que les deux qu'elle remplace (section × 1,2)
+      const r = Math.sqrt((a.r * a.r + b.r * b.r) * 1.2);
       if (!segClear(a.top, J, a.r + clear * 0.6) || !segClear(b.top, J, b.r + clear * 0.6)) continue;
       if (!segClear(J, [J[0], raftTop, J[2]], r + clear)) continue;
       used[i] = used[j] = 1;
