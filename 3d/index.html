@@ -1360,6 +1360,9 @@ const desktop = DESKTOP && (() => {
     constructor(e) { this.kind = 'file'; this.lazy = true; this.path = e.path; this.name = e.name; this.size = e.size; this.mtime = e.mtime; }
     peek() { return { size: this.size, lastModified: this.mtime }; }
     async getFile() {
+      // un fichier de plus de 500 Mo (souvent un fichier découpé pour l'imprimante, renommé en .3mf) ferait planter
+      // le programme : il serait lu en entier en mémoire, puis copié vers la page
+      if (this.size > LIB_MAX_FILE) throw Object.assign(new Error('fichier trop lourd'), { tooBig: true, size: this.size });
       const buf = await invoke('read_file', { path: this.path });
       return new File([buf], this.name, { lastModified: this.mtime });
     }
@@ -7302,6 +7305,9 @@ async function makeLibThumb(m) {
   repaint(m);
   if ((m.thumbURL || m.preview) && m.stats) return;
   if (m.failed) return;
+  // la taille d'abord : sur le disque, getFile() lit tout le fichier
+  const meta = m.handle.peek ? m.handle.peek() : null;
+  if (meta && meta.size > LIB_MAX_FILE) { m.size = meta.size; m.failed = true; return; }
   const f = await m.handle.getFile();
   m.size = f.size;
   if (f.size > LIB_MAX_FILE) { m.failed = true; return; }
@@ -7347,17 +7353,20 @@ function updateSelBar() {
 $('selClear').addEventListener('click', () => { lib.sel.clear(); refreshSelection(); });
 $('selOpen').addEventListener('click', () => openModels([...lib.sel.values()]));
 async function openModels(models) {
-  const files = [], thumbs = new Map();
+  const files = [], thumbs = new Map(), heavy = [];
   for (const m of models.slice(0, MAX_FILES)) {
     try {
+      const meta = m.handle.peek ? m.handle.peek() : null;
+      if (meta && meta.size > LIB_MAX_FILE) { heavy.push(m.name); continue; }
       const f = await m.handle.getFile();
       files.push(f);
       let u = m.thumbURL;
       if (m.preview) { try { u = await urlOfImage(m.preview); } catch (e) { /* ignoré */ } }
       if (u) thumbs.set(f, u);
-    } catch (e) { /* fichier déplacé depuis l'analyse */ }
+    } catch (e) { if (e && e.tooBig) heavy.push(m.name); /* sinon : fichier déplacé depuis l'analyse */ }
   }
-  if (!files.length) { toast('<strong>Fichiers introuvables.</strong> Actualisez la bibliothèque.'); return; }
+  if (heavy.length) toast('<strong>' + pl(heavy.length, 'fichier trop lourd ignoré', 'fichiers trop lourds ignorés') + '</strong> (plus de 500 Mo) : ' + heavy.map(esc).join(', ') + '. C\'est souvent un fichier découpé pour l\'imprimante, pas un modèle.');
+  if (!files.length) { if (!heavy.length) toast('<strong>Fichiers introuvables.</strong> Actualisez la bibliothèque.'); return; }
   lib.sel.clear(); refreshSelection();
   addFiles(files);
   for (const it of items) if (thumbs.has(it.file) && !it.libThumb) { it.libThumb = thumbs.get(it.file); it.thumb = it.libThumb; updateCard(it, true); }
