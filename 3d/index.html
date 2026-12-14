@@ -1331,9 +1331,13 @@ import { PRESETS, presetFor, supportParams, poseMatrix } from './supports.js';
 const MAX_FILES = 60;
 const MAX_LINEUP = 16;                                  // modèles affichés côte à côte
 const LINEUP_TRIS = 30e6;                               // et pas plus de 30 millions de triangles ensemble
-const POOL = Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 4) - 1));   // lectures en parallèle
+// lectures en parallèle : deux au plus (chaque lecture d'un 3MF de 25 Mo prend un cœur et plusieurs centaines de Mo)
+const POOL = Math.min(2, Math.max(1, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
 // Au-delà de ce volume, les modèles non affichés sont mis en veille (vignette et mesures gardées, relus à la demande)
-const MEMORY_BUDGET = Math.min(1.6e9, Math.max(0.8e9, (navigator.deviceMemory || 6) * 0.2e9));
+// maillages gardés en mémoire (au-delà, les moins récents se mettent en veille et sont relus au besoin). Le moteur
+// en occupe à peu près le double (copie pour la carte graphique, mémoire pas encore rendue) : une figurine de 2 millions
+// de triangles pèse 45 Mo ici, 100 Mo dans le gestionnaire des tâches. 0,35 à 0,65 Go, soit 7 à 14 figurines.
+const MEMORY_BUDGET = Math.min(0.65e9, Math.max(0.35e9, (navigator.deviceMemory || 4) * 0.08e9));
 const CARD = { w: 53.98, h: 85.6, r: 3.18 };           // carte bancaire ISO ID-1, en portrait
 const NOMINAL = 96 / 25.4;                              // px CSS par mm selon la norme CSS
 const STORE_KEY = 'atelier3d.pxPerMm';
@@ -1424,6 +1428,7 @@ const linear = (t) => t;
 function tween(key, ms, fn, ease = easeOut) {
   if (reduceMotion.matches || ms <= 0) { tweens.delete(key); fn(1); return; }
   tweens.set(key, { t0: performance.now(), ms, fn, ease });
+  wake();
 }
 function stepTweens(now) {
   for (const [key, tw] of tweens) {
@@ -1441,6 +1446,7 @@ try {
 } catch (e) { /* stockage indisponible */ }
 
 // ---------- Studio ----------
+let awakeUntil = 0, lastDraw = 0, pointersDown = 0, looping = false;   // rendu à la demande : voir wake(), en bas
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -4054,6 +4060,7 @@ function supClear() {
   shadowSig = '';
 }
 function supRender() {
+  wake();
   const it = single && single.it, S = it && it.sup;
   if (supView && (!S || supView.res !== S.res)) supClear();
   if (!S || !S.res || supView) return;
@@ -4948,7 +4955,7 @@ function endCut() {
   if (single && single.it === m.it) single.mesh.visible = true;
   $('splitTools').hidden = true;
   $('splitBtn').setAttribute('aria-pressed', 'false');
-  snip = null; snipSvg.hidden = true;
+  snip = null; snipSvg.setAttribute('hidden', '');
   setScissors();
   renderer.shadowMap.needsUpdate = true;
   updateHint();
@@ -5201,7 +5208,9 @@ const snipSvg = (() => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('class', 'snip'); s.setAttribute('aria-hidden', 'true');
   s.innerHTML = '<line class="snip-l"/><circle class="snip-a" r="4.5"/><circle class="snip-b" r="4.5"/>';
-  s.hidden = true;
+  // un élément SVG n'a pas de propriété « hidden » : c'est l'attribut qu'il faut poser, sinon le pointillé animé
+  // tournait en permanence au-dessus de la vue 3D et redessinait l'écran 60 fois par seconde
+  s.setAttribute('hidden', '');
   stage.append(s);
   return s;
 })();
@@ -5238,7 +5247,7 @@ function drawSnip() {
   L.setAttribute('x1', ax); L.setAttribute('y1', ay); L.setAttribute('x2', bx); L.setAttribute('y2', by);
   A.setAttribute('cx', ax); A.setAttribute('cy', ay); B.setAttribute('cx', bx); B.setAttribute('cy', by);
   snipSvg.classList.remove('fade');
-  snipSvg.hidden = false;
+  snipSvg.removeAttribute('hidden');
 }
 renderer.domElement.addEventListener('pointerdown', (ev) => {
   const m = cutMode;
@@ -5263,7 +5272,7 @@ function endSnip(ev) {
 }
 renderer.domElement.addEventListener('pointerup', endSnip);
 renderer.domElement.addEventListener('pointercancel', endSnip);
-snipSvg.addEventListener('transitionend', () => { if (snipSvg.classList.contains('fade')) snipSvg.hidden = true; });
+snipSvg.addEventListener('transitionend', () => { if (snipSvg.classList.contains('fade')) snipSvg.setAttribute('hidden', ''); });
 function scissorsCut(a, b) {
   const m = cutMode;
   if (!m || m.busy) return;
@@ -6202,6 +6211,7 @@ function startParse(it) {
 }
 
 function onReady(it) {
+  wake();
   it.status = 'ready';
   if (!it.thumb) makeThumb(it);
   updateCard(it);
@@ -6241,6 +6251,7 @@ function markSelectedRows() {
 function select(id) {
   const it = items.find(i => i.id === id);
   if (!it) return;
+  wake();
   activeId = id;
   it.lastUsed = performance.now();
   markSelectedRows();
@@ -6655,7 +6666,7 @@ if ('launchQueue' in window) {
 let view = 'viewer';
 const IMG_RE = /\.(png|jpe?g|webp|gif|avif)$/i;
 const COVER_RE = /^(cover|couverture|folder|poster|front|album)\.(png|jpe?g|webp|gif|avif)$/i;
-const LIB_POOL = 2;
+const LIB_POOL = (navigator.hardwareConcurrency || 4) > 4 ? 2 : 1;   // aperçus de la bibliothèque calculés en parallèle
 const LIB_MAX_FILE = 500 * 1048576;
 // Plusieurs dossiers peuvent être reliés ; chacun garde son autorisation et son arborescence.
 // state : 'ok' (lisible), 'prompt' (autorisation à redonner), 'missing' (introuvable)
@@ -7411,10 +7422,24 @@ updateCalibState();
 // Au démarrage : la bibliothèque s'affiche si elle est reliée et qu'aucun fichier n'est ouvert
 initLibrary().then((linked) => { if (linked && !items.length) setView('library'); });
 
-renderer.setAnimationLoop(() => {
-  stepTweens(performance.now());
-  if (view === 'library') return;
-  controls.update();
+// ---------- Rendu à la demande ----------
+// Une boucle d'animation qui tourne en permanence coûtait cher même sans rien dessiner : le navigateur recomposait
+// la fenêtre 60 fois par seconde (60 % du processeur sur un PC de bureau modeste, rien que pour le moteur
+// WebView2). La boucle ne tourne donc que pendant une action (souris, clavier, réglage, animation, rotation,
+// vidéo, modèle prêt) et 1,5 s après, puis s'arrête. Ensuite, une image par seconde pendant 10 s, au cas où un
+// changement n'aurait pas réveillé le rendu, puis plus rien jusqu'à la prochaine action.
+function wake(ms = 1500) {
+  awakeUntil = Math.max(awakeUntil, performance.now() + ms);
+  if (!looping && !document.hidden) { looping = true; renderer.setAnimationLoop(loop); }
+}
+function sleepLoop() { if (looping) { looping = false; renderer.setAnimationLoop(null); } }
+for (const ev of ['pointermove', 'wheel', 'keydown', 'keyup', 'input', 'change', 'click', 'drop', 'resize', 'focus'])
+  window.addEventListener(ev, () => wake(), { capture: true, passive: true });
+window.addEventListener('pointerdown', () => { pointersDown++; wake(); }, { capture: true, passive: true });
+for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { pointersDown = Math.max(0, pointersDown - 1); wake(); }, { capture: true, passive: true });
+window.addEventListener('blur', () => { pointersDown = 0; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) sleepLoop(); else wake(); });
+function drawScene() {
   for (const e of entries()) {
     const pc = e.previewCut != null ? e.previewCut : 0;
     e.mesh.position.y = -pc * e.mesh.scale.x;
@@ -7430,7 +7455,37 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
   if (lineup) positionLabels();
   if (measPts.length) updateMeasure();
-});
+  lastDraw = performance.now();
+}
+// la caméra a-t-elle vraiment bougé ? (controls.update() répond « oui » à chaque image, même immobile)
+const camPrev = new Float64Array(11).fill(NaN);
+function cameraMoved() {
+  const p = camera.position, q = camera.quaternion, t = controls.target;
+  const v = [p.x, p.y, p.z, t.x, t.y, t.z, q.x * 1e3, q.y * 1e3, q.z * 1e3, q.w * 1e3, (camera.zoom || 1) * 1e3];
+  let moved = false;
+  for (let i = 0; i < 11; i++) { if (!(Math.abs(v[i] - camPrev[i]) < 1e-3)) moved = true; camPrev[i] = v[i]; }
+  return moved;
+}
+function loop() {
+  const now = performance.now(), animating = tweens.size > 0;
+  stepTweens(now);
+  if (view === 'library') { sleepLoop(); return; }
+  controls.update();
+  const moved = cameraMoved();
+  drawScene();
+  // l'aérographe peint tant que le bouton reste appuyé, même souris immobile
+  if (!(animating || tweens.size || moved || recording || controls.autoRotate || pointersDown || now < awakeUntil)) sleepLoop();
+}
+setInterval(() => {
+  // filet de sécurité pendant 10 s après la dernière action, puis plus rien : un PC sans vraie carte graphique
+  // dessine une figurine d'un million de triangles en une demi-seconde de processeur
+  const now = performance.now();
+  if (looping || document.hidden || view === 'library' || now - lastDraw < 900 || now - awakeUntil > 10000) return;
+  controls.update();
+  if (tweens.size || cameraMoved()) { wake(); return; }
+  drawScene();
+}, 1000);
+wake();
 
 // ---------- Installation ----------
 // Le bouton reste visible dans un onglet : Chrome ne propose son installation directe
