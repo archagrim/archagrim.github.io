@@ -393,7 +393,27 @@ h3.sub{margin:18px 0 8px;font-size:11.5px;font-weight:650;color:var(--ink-2);let
 .asmbar .seg button[aria-pressed="true"]{color:var(--accent)}
 .asmbar .seg:not(.liquid) button[aria-pressed="true"]{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .asmbar label{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:550;color:var(--ink-2);padding:0 4px}
-.asmbar input[type=range]{width:110px}
+.asmbar input[type=range]{width:84px}
+.asmbar .tog{padding:0 9px}
+.fitbar{position:absolute;bottom:134px;left:50%;transform:translateX(-50%);z-index:4;width:min(560px,calc(100% - 24px));max-height:46%;overflow:auto;padding:12px 14px;border-radius:18px;display:grid;gap:10px;font-size:12.5px;color:var(--ink-2)}
+.fitbar[hidden]{display:none}
+.fitbar p{margin:0;line-height:1.45}
+.fitbar ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.fitbar ul:empty{display:none}
+.fit-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;min-height:28px;margin-bottom:4px}
+.fit-top label{display:flex;align-items:center;gap:8px;font-weight:550}
+.fit-top select{max-width:190px;height:26px;border:0;border-radius:8px;background:var(--fill);color:var(--ink);font:inherit;padding:0 6px}
+.fit-size{font-variant-numeric:tabular-nums}
+.fit-pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:4px;padding:3px;border-radius:11px;background:var(--fill)}
+.fit-pick button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;height:28px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--ink-2);font:inherit;font-weight:550;cursor:pointer}
+.fit-pick button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fit-pick button i{flex:none;width:10px;height:10px;border-radius:3px;border:1px solid var(--ink-3)}
+.fit-pick button[aria-pressed="true"]{background:var(--panel);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.fit-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.fit-row label{display:flex;align-items:center;gap:8px;font-weight:550}
+.fit-row input{width:100px}
+.fit-row output{min-width:56px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fit-row .tog{margin-left:auto}
 .tog.accent{background:var(--accent);color:var(--accent-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 3px 10px color-mix(in srgb,var(--accent) 30%,transparent)}
 .tog.accent:hover:not(:disabled){background:var(--accent-hover);color:var(--accent-ink)}
 .tog.accent:disabled{opacity:.5}
@@ -854,6 +874,14 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
     <div class="labels" id="labels"></div>
     <div class="mlabel" id="mlabel" hidden></div>
     <div class="hint" id="hint" hidden></div>
+    <section class="fitbar glass" id="fitBar" aria-label="Emboîter les pièces" hidden>
+      <p id="fitState" role="status"></p>
+      <ul id="fitList"></ul>
+      <div class="fit-row">
+        <label for="fitGap">Jeu <input id="fitGap" type="range" min="0" max="0.5" step="0.05"><output id="fitGapOut" for="fitGap"></output></label>
+        <button class="tog accent" id="fitGo" type="button">Creuser</button>
+      </div>
+    </section>
     <div class="asmbar glass" id="asmBar" hidden>
       <div class="seg" role="group" aria-label="Outil d'assemblage">
         <button type="button" data-asmtool="translate" aria-pressed="true">Déplacer</button>
@@ -861,8 +889,9 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
       </div>
       <label for="asmExplode">Écarter <input id="asmExplode" type="range" min="0" max="100" step="1" value="0"></label>
       <button class="tog" id="asmSee" type="button" aria-pressed="false">Transparence</button>
-      <button class="tog" id="asmReset" type="button">Remettre en place</button>
+      <button class="tog" id="asmReset" type="button" title="Remettre chaque pièce à sa place d'origine">Replacer</button>
       <span class="sep" aria-hidden="true"></span>
+      <button class="tog" id="asmFit" type="button" aria-pressed="false" title="Creuser une pièce à l'empreinte de l'autre, pour qu'elles s'emboîtent"><svg aria-hidden="true"><use href="#i-puzzle"/></svg>Emboîter</button>
       <button class="tog accent" id="asmMerge" type="button" title="Réunir les pièces assemblées en un seul fichier, pour les imprimer d'un bloc"><svg aria-hidden="true"><use href="#i-merge"/></svg>Fusionner</button>
     </div>
 
@@ -4650,6 +4679,7 @@ function addToLineup(it, animate) {
   if (showMarks && it.id === activeId) updateMarks();
 }
 function clearLineup() {
+  closeFit();
   asmGizmo.detach();
   for (const e of lineModels) if (e.pivot) lineGroup.remove(e.pivot);
   for (const m of asmMats.values()) m.dispose();
@@ -4769,9 +4799,11 @@ function layoutAssembly() {
   });
   for (const o of lineGroup.children.slice()) if (o.userData.asmPivot && !o.children.length) lineGroup.remove(o);
   attachAsmGizmo();
+  fitSync(false);
 }
 // retour au côte à côte : chaque modèle quitte son support d'assemblage
 function unAssemble() {
+  closeFit();
   asmGizmo.detach();
   for (const e of lineModels) {
     if (e.pivot) { lineGroup.add(e.mesh); lineGroup.remove(e.pivot); e.pivot = null; }
@@ -4808,7 +4840,7 @@ document.querySelectorAll('[data-asmtool]').forEach(b => b.addEventListener('cli
 $('asmExplode').addEventListener('input', () => { asmExplode = Number($('asmExplode').value) / 100; if (lineup && asm) relayout(false); });
 $('asmExplode').addEventListener('change', () => { if (lineup && asm) frame(currentDir(), 500, easeOut); });
 $('asmSee').addEventListener('click', () => { asmSee = !asmSee; $('asmSee').setAttribute('aria-pressed', String(asmSee)); if (lineup && asm) relayout(false); });
-$('asmReset').addEventListener('click', () => { for (const e of lineModels) e.it.asmMove = null; asmExplode = 0; syncLineupButtons(); if (lineup && asm) { relayout(false); frame(currentDir(), 500, easeOut); } });
+$('asmReset').addEventListener('click', () => { for (const e of lineModels) e.it.asmMove = null; asmExplode = 0; syncLineupButtons(); if (lineup && asm) { relayout(false); frame(currentDir(), 500, easeOut); fitSync(true); } });
 
 // Fusionner : les pièces assemblées deviennent un seul fichier, à la taille d'impression, posé au sol.
 // Les maillages sont réunis tels quels ; là où ils se chevauchent, le logiciel de l'imprimante les imprime d'un seul bloc.
@@ -4880,6 +4912,200 @@ function mergeAssembly() {
   w.postMessage(msg, col ? [pos.buffer, idx.buffer, col.buffer] : [pos.buffer, idx.buffer]);
 }
 $('asmMerge').addEventListener('click', mergeAssembly);
+
+// ---------- Emboîter ----------
+// Deux pièces se rentrent dedans : l'une garde sa forme, l'autre est creusée à son empreinte, avec un jeu, et un passage pour qu'elle puisse entrer.
+// Calcul dans fit.js (travailleur ouvert seulement pendant que le panneau l'est). Les fichiers d'origine ne changent pas.
+const FIT_KEY = 'atelier3d.fit', FIT = Object.assign({ gap: 0.15 }, (() => { try { return JSON.parse(localStorage.getItem(FIT_KEY) || '{}'); } catch (e) { return {}; } })());
+if (!(FIT.gap >= 0 && FIT.gap <= 0.5)) FIT.gap = 0.15;
+const FIT_DIRS = { auto: null, haut: [0, 1, 0], bas: [0, -1, 0], avant: [0, 0, 1], arriere: [0, 0, -1], droite: [1, 0, 0], gauche: [-1, 0, 0] };
+const FIT_WAYS = [['auto', 'la plus facile'], ['haut', 'par le haut'], ['bas', 'par le bas'], ['avant', 'par l\'avant'], ['arriere', 'par l\'arrière'], ['droite', 'par la droite'], ['gauche', 'par la gauche'], ['exact', 'empreinte exacte, sans passage']];
+const FIT_WORDS = [[[0, 1, 0], 'le haut'], [[0, -1, 0], 'le bas'], [[0, 0, 1], 'l\'avant'], [[0, 0, -1], 'l\'arrière'], [[1, 0, 0], 'la droite'], [[-1, 0, 0], 'la gauche']];
+const fitMat = new THREE.MeshBasicMaterial({ color: '#FF2D20', transparent: true, opacity: 0.6, depthTest: false, depthWrite: false });
+let fit = null;
+const fitWay = (d) => { const L = FIT_WORDS.map(([v, t]) => [v[0] * d[0] + v[1] * d[1] + v[2] * d[2], t]).sort((a, b) => b[0] - a[0]); return L[0][1] + (L[1][0] > 0.4 ? ', en biais vers ' + L[1][1] : ''); };
+const fitKeyOf = () => lineModels.map(e => e.it.id + ':' + e.ts).join();
+// place de chaque pièce dans l'ensemble, sans l'écartement : affichage de la pièce → millimètres de l'assemblage
+function fitPlaces() {
+  const ex = asmExplode;
+  if (ex > 0) { asmExplode = 0; layoutAssembly(); }
+  lineGroup.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(lineGroup.matrixWorld).invert(), out = new Map(lineModels.map(e => [e.it.id, new THREE.Matrix4().multiplyMatrices(inv, e.mesh.matrixWorld)]));
+  if (ex > 0) { asmExplode = ex; layoutAssembly(); }
+  return out;
+}
+// repère du fichier d'origine (à la taille d'impression) → assemblage
+function fitFileFrame(it, M) { const h = asmHome(it), s = it.scale; return new THREE.Matrix4().copy(M).multiply(new THREE.Matrix4().makeTranslation(h.x, h.y, h.z)).multiply(new THREE.Matrix4().makeScale(1 / s, 1 / s, 1 / s)); }
+function openFit() {
+  if (fit || !lineup || !asm || merging || lineModels.length < 2) return;
+  const f = fit = { w: new Worker('./fit.js', { type: 'module' }), key: fitKeyOf(), wait: lineModels.length, seq: 0, pairs: null, pick: new Map(), way: new Map(), busy: false, zones: new THREE.Group(), done: [] };
+  scene.add(f.zones);
+  if (asmExplode > 0) { asmExplode = 0; $('asmExplode').value = '0'; layoutAssembly(); }
+  f.w.onmessage = (ev) => { if (fit === f) { fitReply(f, ev.data); wake(); } };
+  f.w.onerror = (ev) => { ev.preventDefault(); if (fit === f) { closeFit(); toast('<strong>L\'emboîtement n\'a pas pu se calculer.</strong> Ces pièces sont peut-être trop lourdes pour la mémoire de ce PC : allégez-les (Réparation, « Alléger ») puis réessayez.'); } };
+  for (const e of lineModels) {
+    const it = e.it, off = it.orig && it.offset ? it.offset : [0, 0, 0];
+    const parts = [{ pos: it.data.pos, idx: it.data.idx, col: it.data.col || null }, ...it.rods.map(r => { const p = rodMeshData(r, off); return { pos: p.pos, idx: p.idx, col: null }; })];
+    f.w.postMessage({ op: 'load', id: it.id, parts, col: !!(it.data.col && it.data.col.length === it.data.pos.length) });
+  }
+  fitCheck();
+  $('fitBar').hidden = false; $('fitBar').style.bottom = (stage.clientHeight - $('asmBar').offsetTop + 8) + 'px'; $('asmFit').setAttribute('aria-pressed', 'true');
+  renderFit();
+}
+function closeFit() {
+  if (!fit) return;
+  const f = fit; fit = null;
+  f.w.terminate();
+  for (const o of f.zones.children.slice()) { f.zones.remove(o); o.geometry.dispose(); }
+  scene.remove(f.zones);
+  $('fitBar').hidden = true; $('asmFit').setAttribute('aria-pressed', 'false');
+  wake();
+}
+const fitList = (places) => lineModels.map(e => ({ id: e.it.id, M: places.get(e.it.id).toArray() }));
+function fitCheck() { const f = fit; if (!f || f.busy) return; f.checking = true; f.w.postMessage({ op: 'pairs', seq: ++f.seq, pieces: fitList(fitPlaces()) }); renderFit(); }
+// après un déplacement ou un changement de pièces
+function fitSync(moved) {
+  if (!fit) return;
+  if (!lineup || !asm) { closeFit(); return; }
+  if (fit.key !== fitKeyOf()) { if (fit.busy) return; closeFit(); if (lineModels.length > 1) openFit(); return; }
+  fit.zones.visible = !(asmExplode > 0);
+  if (moved) fitCheck();
+}
+const fitName = (id) => { const it = items.find(x => x.id === id); return it ? baseName(it.name) : ''; };
+function fitReply(f, r) {
+  if (r.type === 'loaded') { f.wait--; renderFit(); return; }
+  if (r.type === 'pairs') {
+    if (r.seq !== f.seq) return;
+    f.checking = false; f.pairs = r.pairs.sort((a, b) => b.vol - a.vol);
+    for (const o of f.zones.children.slice()) { f.zones.remove(o); o.geometry.dispose(); }
+    for (const p of f.pairs) {
+      const k = p.a + '|' + p.b;
+      // par défaut, la plus grande des deux est creusée
+      if (!f.pick.has(k)) { const v = (id) => { const e = lineModels.find(x => x.it.id === id), s = e.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); return s.x * s.y * s.z * e.ts ** 3; }; f.pick.set(k, v(p.a) >= v(p.b) ? p.a : p.b); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setIndex(new THREE.BufferAttribute(p.idx, 1));
+      const o = new THREE.Mesh(g, fitMat); o.renderOrder = 20; o.raycast = () => {}; f.zones.add(o);
+    }
+    lineGroup.updateMatrixWorld(true); f.zones.matrixAutoUpdate = false; f.zones.matrix.copy(lineGroup.matrixWorld); f.zones.matrixWorldNeedsUpdate = true;
+    renderFit();
+  } else if (r.type === 'digging') { f.now = r.id; renderFit(); }
+  else if (r.type === 'dug') { if (r.info.length) f.done.push(r); }
+  else if (r.type === 'done') fitFinish(f);
+  else if (r.type === 'error') { const dig = f.busy; f.busy = false; f.checking = false; if (dig) { closeFit(); toast('<strong>L\'emboîtement n\'a pas abouti.</strong> ' + (/memory|abort|alloc/i.test(r.message) ? 'Pas assez de mémoire : allégez les pièces (Réparation, « Alléger ») puis réessayez.' : 'Essayez de réparer la pièce à creuser (Réparation), puis recommencez.')); } else renderFit(); }
+}
+function fitDig() {
+  const f = fit;
+  if (!f || f.busy || f.checking || !f.pairs) return;
+  const by = new Map();
+  const ways = new Map();
+  for (const p of f.pairs) {
+    const k = p.a + '|' + p.b, c = f.pick.get(k), way = f.way.get(k) || 'auto'; if (!c || c === 'none') continue;
+    if (!by.has(c)) { by.set(c, []); ways.set(c, []); }
+    by.get(c).push(c === p.a ? p.b : p.a); ways.get(c).push({ clear: way !== 'exact', dir: way === 'exact' ? null : FIT_DIRS[way] });
+  }
+  if (!by.size) return;
+  const places = fitPlaces();
+  f.frames = new Map(lineModels.map(e => [e.it.id, fitFileFrame(e.it, places.get(e.it.id))]));
+  f.order = lineModels.map(e => e.it.id); f.by = by; f.done = []; f.busy = true;
+  f.w.postMessage({ op: 'dig', seq: ++f.seq, pieces: fitList(places), gap: FIT.gap, jobs: [...by].map(([id, keep]) => ({ id, by: keep, ways: ways.get(id), F: new THREE.Matrix4().copy(f.frames.get(id)).invert().toArray() })) });
+  renderFit();
+}
+function fitTitle(name) {
+  const root = baseName(name).replace(/ – creusée?( \d+)?$/, '') + ' – creusée', has = new Set(items.map(x => baseName(x.name)));
+  if (!has.has(root)) return root;
+  let k = 2; while (has.has(root + ' ' + k)) k++;
+  return root + ' ' + k;
+}
+// pièces creusées → fichiers, dans le repère de leur original, puis l'assemblage se rouvre avec elles
+function fitFinish(f) {
+  if (!f.done.length) { f.busy = false; renderFit(); toast('Rien à creuser : ces pièces ne se touchent plus.'); return; }
+  const w = new Worker('./parser.js', { type: 'module' }), files = [], todo = f.done.slice();
+  const next = () => {
+    const r = todo[0], title = fitTitle(fitName(r.id)), msg = { op: 'write', pos: r.pos, idx: r.idx, title };
+    r.title = title; if (r.col) msg.col = r.col;
+    w.postMessage(msg);
+  };
+  const fail = () => { w.terminate(); if (fit === f) { f.busy = false; renderFit(); } toast('<strong>L\'emboîtement n\'a pas abouti.</strong> Le fichier n\'a pas pu être écrit.'); };
+  w.onerror = (ev) => { ev.preventDefault(); fail(); };
+  w.onmessage = (ev) => {
+    const d = ev.data;
+    if (d.type === 'error') { fail(); return; }
+    if (d.type !== 'written') return;
+    const r = todo.shift();
+    files.push([r, new File([d.bytes], r.title + '.' + d.ext, { type: d.ext === 'stl' ? 'model/stl' : 'model/3mf', lastModified: Date.now() + files.length })]);
+    if (todo.length) { next(); return; }
+    w.terminate();
+    if (fit !== f) return;
+    closeFit();
+    const swap = new Map(), place = new Map();
+    for (const [x, file] of files) { const before = new Set(items); addFiles([file]); const it = items.find(y => !before.has(y)); if (it) { swap.set(x.id, it.id); place.set(it.id, f.frames.get(x.id)); } }
+    for (const id of f.order) if (!swap.has(id)) place.set(id, f.frames.get(id));
+    const ids = f.order.map(id => swap.get(id) || id);
+    if (swap.size) pendingAsm = { ids, explode: 0, place };
+    const one = files.length === 1 ? files[0][0] : null, bits = [];
+    bits.push(one ? '<strong>« ' + esc(one.title) + ' » est prête.</strong> ' + one.info.map((x) => '« ' + esc(fitName(f.by.get(one.id)[x.n])) + ' » y entre ' + (x.run ? 'par ' + fitWay(x.dir) : 'exactement') + ', avec ' + fmt(FIT.gap, 2) + ' mm de jeu.').slice(0, 2).join(' ') : '<strong>' + files.length + ' pièces creusées.</strong>');
+    const extra = files.reduce((n, [x]) => n + x.info.reduce((m, i) => m + i.extra, 0), 0), vol = files.reduce((n, [x]) => n + x.info.reduce((m, i) => m + i.vol, 0), 0);
+    if (extra > 5 && extra > vol * 0.25) bits.push('Il a fallu enlever environ ' + fmt(extra, 0) + ' mm³ de plus pour laisser passer la pièce : regardez si l\'endroit vous convient.');
+    if (files.some(([x]) => x.gone > 0.5)) bits.push('Les petits bouts coupés du reste ont été retirés.');
+    if (files.some(([x]) => x.loose)) bits.push('Attention : un morceau s\'est retrouvé séparé du reste. Essayez une autre entrée, ou creusez l\'autre pièce.');
+    bits.push('Les originaux n\'ont pas changé.');
+    toast(bits.join(' '));
+  };
+  next();
+}
+// remet chaque pièce exactement où elle était, d'après son fichier
+function applyPlaces(place) {
+  asmExplode = 0; layoutAssembly();
+  const c = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  for (const e of lineModels) {
+    const F = place.get(e.it.id); if (!F) continue;
+    e.mesh.geometry.boundingBox.getCenter(c).sub(asmHome(e.it)).multiplyScalar(e.ts).applyMatrix4(F);
+    F.decompose(p, q, s);
+    e.it.asmMove = { p: c.clone().sub(e.asmBase).toArray(), q: q.toArray() };
+  }
+  layoutAssembly(); syncLineupButtons();
+}
+function renderFit() {
+  const f = fit; if (!f) return;
+  const L = f.pairs || [], el = $('fitList'), wait = f.wait > 0 || f.checking;
+  $('fitState').textContent = f.busy ? 'Creusement de « ' + fitName(f.now || [...f.by.keys()][0]) + ' »… (quelques secondes à une minute)'
+    : wait ? 'Recherche des endroits où les pièces se rentrent dedans…'
+    : !L.length ? 'Aucune pièce ne rentre dans une autre. Déplacez-les jusqu\'à ce qu\'elles se croisent : la zone commune s\'affichera en rouge.'
+    : 'En rouge, là où elles se rentrent dedans. Choisissez la pièce à creuser ; l\'autre garde sa forme.';
+  if (!wait) {
+    el.textContent = '';
+    L.forEach((p) => {
+      const k = p.a + '|' + p.b, li = document.createElement('li'), t = document.createElement('span'), g = document.createElement('div');
+      t.className = 'fit-size'; t.textContent = fmt(p.size[0]) + ' × ' + fmt(p.size[2]) + ' × ' + fmt(p.size[1]) + ' mm en commun';
+      g.className = 'fit-pick'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Pièce à creuser');
+      for (const [id, txt] of [[p.a, fitName(p.a)], [p.b, fitName(p.b)], ['none', 'Aucune']]) {
+        const b = document.createElement('button'); b.type = 'button'; b.title = id === 'none' ? 'Laisser ces deux pièces telles quelles' : 'Creuser « ' + txt + ' »';
+        const e = lineModels.find(x => x.it.id === id), mat = e && asmMats.get(e);
+        if (mat) { const i = document.createElement('i'); i.style.background = '#' + mat.color.getHexString(); b.append(i); }
+        const sp = document.createElement('span'); sp.textContent = txt; b.append(sp);
+        b.setAttribute('aria-pressed', String(f.pick.get(k) === id)); b.disabled = f.busy;
+        b.addEventListener('click', () => { f.pick.set(k, id); renderFit(); });
+        g.append(b);
+      }
+      const top = document.createElement('div'); top.className = 'fit-top'; top.append(t);
+      const c = f.pick.get(k);
+      if (c !== 'none') {
+        const l = document.createElement('label'), sel = document.createElement('select'); l.textContent = 'Entrée ';
+        sel.title = 'Par où « ' + fitName(c === p.a ? p.b : p.a) + ' » entre dans « ' + fitName(c) + ' »'; sel.disabled = f.busy;
+        for (const [v, x] of FIT_WAYS) sel.add(new Option(x, v, false, (f.way.get(k) || 'auto') === v));
+        sel.addEventListener('change', () => { f.way.set(k, sel.value); });
+        l.append(sel); top.append(l);
+      }
+      li.append(top, g); el.append(li);
+    });
+  }
+  $('fitGapOut').textContent = fmt(FIT.gap, 2) + ' mm'; $('fitGap').value = String(FIT.gap);
+  $('fitGo').disabled = f.busy || wait || !L.some(p => f.pick.get(p.a + '|' + p.b) !== 'none');
+  $('fitGo').textContent = f.busy ? 'Creusement…' : 'Creuser';
+}
+$('asmFit').addEventListener('click', () => { if (fit) { if (!fit.busy) closeFit(); } else openFit(); });
+$('fitGo').addEventListener('click', fitDig);
+$('fitGap').addEventListener('input', () => { FIT.gap = Number($('fitGap').value); try { localStorage.setItem(FIT_KEY, JSON.stringify(FIT)); } catch (e) { /* stockage indisponible */ } renderFit(); });
+asmGizmo.addEventListener('dragging-changed', (ev) => { if (!ev.value) fitSync(true); });
 
 // ---------- Découpe en pièces ----------
 // Un plan (les ciseaux) coupe la figurine en deux ; des tenons ou des goupilles permettent de la réassembler.
@@ -6621,7 +6847,7 @@ function updateHint() {
   else if (cutMode && loopMode()) parts.push('<span class="badge accent"><i></i>Contour</span><span>' + (CUT.lpAuto ? 'Cliquez là où couper (le poignet, la base de l\'aile) : la ligne en fait le tour toute seule.' : 'Cliquez des points autour de la partie, en tournant la figurine, puis recliquez sur le premier point (vert) pour fermer.') + ' Glissez un point pour l\'ajuster, cliquez sur la ligne pour en ajouter un, Suppr pour l\'enlever, Ctrl+Z pour annuler.</span>');
   else if (cutMode && partMode()) parts.push('<span class="badge accent"><i></i>Ciseaux</span><span>Tracez un trait au clic gauche à travers la partie à détacher, en dépassant de chaque côté (Maj pour l\'aligner). Tournez la figurine au clic molette pour bien voir l\'endroit. Face grise : couper aussi là. Tenon : clic pour l\'enlever. Échap pour annuler.</span>');
   else if (cutMode) parts.push('<span class="badge accent"><i></i>Découpe</span><span>Faites glisser la flèche pour déplacer la coupe. Cliquez sur la face de coupe pour ajouter un tenon, sur un tenon pour l\'enlever. Échap pour annuler.</span>');
-  else if (lineup && asm) parts.push('<span class="badge accent"><i></i>Assemblage</span><span>Cliquez une pièce, puis faites-la glisser avec les flèches ou tournez-la. « Écarter » sépare les pièces. « Fusionner » les réunit en un seul fichier, pour les imprimer d\'un bloc.</span>');
+  else if (lineup && asm) parts.push('<span class="badge accent"><i></i>Assemblage</span><span>Cliquez une pièce, puis faites-la glisser avec les flèches ou tournez-la. « Écarter » sépare les pièces. « Emboîter » creuse l\'une à la forme de l\'autre. « Fusionner » les réunit en un seul fichier, pour les imprimer d\'un bloc.</span>');
   else if (supTool === 'protect') parts.push('<span class="badge accent"><i></i>Zone protégée</span><span>Peignez au clic gauche les zones à garder sans support. ' + viewHelp + ' Échap pour finir.</span>');
   else if (supTool) parts.push('<span class="badge accent"><i></i>' + (supTool === 'add' ? 'Ajouter un support' : 'Retirer un support') + '</span><span>' + (supTool === 'add' ? 'Cliquez sur la figurine là où il manque un support.' : 'Cliquez sur un support pour l\'enlever.') + ' ' + viewHelp + ' Échap pour finir.</span>');
   else if (placing === 'face') parts.push('<span class="badge accent"><i></i>Orientation</span><span>Cliquez sur la face qui doit toucher le sol. Échap pour annuler.</span>');
@@ -6810,13 +7036,15 @@ function onReady(it) {
   if (pendingAsm && pendingAsm.ids.includes(it.id)) {
     const list = pendingAsm.ids.map(id => items.find(x => x.id === id)).filter(Boolean);
     if (list.every(x => x.status === 'ready' || x.status === 'error')) {
-      const ex = pendingAsm.explode;
+      const ex = pendingAsm.explode, place = pendingAsm.place;
       pendingAsm = null;
       const ok = list.filter(x => x.status === 'ready');
       if (ok.length >= 2) {
+        const dir = currentDir();
         if (lineup) exitLineup();
         asmExplode = ex;
         enterLineup({ only: ok, asm: true });
+        if (place) { applyPlaces(place); frame(dir, 700, easeOut); }
       }
     }
   }
@@ -8028,6 +8256,7 @@ window.addEventListener('blur', () => { pointersDown = 0; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) sleepLoop(); else wake(); });
 function drawScene() {
   for (const e of entries()) {
+    if (lineup && asm) break;           // en assemblage, chaque pièce garde la hauteur donnée par layoutAssembly
     const pc = e.previewCut != null ? e.previewCut : 0;
     e.mesh.position.y = -pc * e.mesh.scale.x;
     if (e.mesh.userData.contactMesh) e.mesh.userData.contactMesh.position.y = pc + 0.02;   // l'ombre reste au sol
