@@ -209,7 +209,7 @@ function makeUF(n) {
   return { find, union };
 }
 // Sommets d'origine posés exactement au même endroit (coutures du fichier) : pour chacun, le premier de sa position
-function samePos(pos, V) {
+export function samePos(pos, V) {
   const f = pos instanceof Float32Array ? pos : Float32Array.from(pos.subarray(0, V * 3));
   const bits = new Uint32Array(f.buffer, f.byteOffset, V * 3);
   let cap = 1; while (cap < V * 2) cap <<= 1;

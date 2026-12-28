@@ -254,7 +254,8 @@ body:not(.has-files) .stage{background:transparent;box-shadow:none}
 .tool-pill{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;
   width:max-content;max-width:calc(100% - 24px);padding:5px;border-radius:19px}
 body.has-files .hint{right:270px}
-@container (max-width:720px){.tool-pill .tog{font-size:0;gap:0;padding:0 10px}.tool-pill .tog svg{width:17px;height:17px}}
+@container (max-width:900px){.tool-pill .tog{font-size:12px;gap:4px;padding:0 7px}}
+@container (max-width:745px){.tool-pill .tog{font-size:0;gap:0;padding:0 10px}.tool-pill .tog svg{width:17px;height:17px}}
 @container (max-width:520px){body.has-files .hint{right:14px;top:58px}}
 .seg{display:flex;padding:2px;border-radius:12px;background:var(--fill)}
 .seg button{height:30px;padding:0 10px;border:0;border-radius:10px;background:transparent;font-size:12.5px;font-weight:550;color:var(--ink);transition:background-color .18s,transform .16s var(--ease)}
@@ -426,6 +427,25 @@ h3.sub{margin:18px 0 8px;font-size:11.5px;font-weight:650;color:var(--ink-2);let
   -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);pointer-events:none;opacity:0;transition:opacity .25s;z-index:5}
 .size-bubble.show{opacity:1}
 .stage.painting canvas{cursor:crosshair}
+.platebar{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);z-index:3;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px;width:max-content;max-width:calc(100% - 28px);padding:7px 14px;border-radius:16px;font-size:12.5px;color:var(--ink-2)}
+.platebar[hidden]{display:none}
+.platebar select,.platebar input{height:26px;border:0;border-radius:8px;background:var(--fill);color:var(--ink);font:inherit;padding:0 6px}
+.platebar input{width:62px}
+.pl-out{font-variant-numeric:tabular-nums;color:var(--ink)}
+.pl-out.ok{color:var(--ok)}
+.pl-out.warn{color:var(--warn)}
+.pl-out.err{color:var(--danger)}
+#loopTools{display:grid;gap:10px;margin:10px 0}
+#loopTools[hidden]{display:none}
+#loopTools>*{margin:0}
+.lp-parts{list-style:none;padding:0;display:grid;gap:4px;font-size:12.5px;color:var(--ink-2)}
+.lp-parts:empty{display:none}
+.lp-parts li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:8px;align-items:baseline;font-variant-numeric:tabular-nums}
+.lp-parts i{width:11px;height:11px;border-radius:4px;align-self:center;border:1px solid var(--ink-3)}
+.lp-parts .ok{color:var(--ok)}
+.lp-parts .err{color:var(--danger)}
+.lp-parts .warn{color:var(--warn)}
+.stage.contour canvas{cursor:crosshair}
 .snip{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
 .snip line{stroke:var(--accent);stroke-width:2.2;stroke-dasharray:8 6;stroke-linecap:round;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--accent) 55%,transparent))}
 .snip circle{fill:#fff;stroke:var(--accent);stroke-width:2.2}
@@ -724,6 +744,7 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
   <symbol id="i-rotate" viewBox="0 0 16 16"><path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.75" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M12 1.9v2.6H9.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-grid" viewBox="0 0 16 16"><path d="M2 5.5h12M2 10.5h12M5.5 2v12M10.5 2v12" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
   <symbol id="i-lineup" viewBox="0 0 16 16"><rect x="1.5" y="6" width="3.4" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="6.3" y="2" width="3.4" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="11.1" y="8" width="3.4" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+  <symbol id="i-plate" viewBox="0 0 16 16"><path d="M8 1.8 14 5v6l-6 3.2L2 11V5z M2 5l6 3.2L14 5 M8 8.2v6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
   <symbol id="i-relief" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.3 6.4a4.4 4.4 0 0 1 3.9-2.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="10.3" cy="10.3" r="1.7" fill="currentColor"/></symbol>
   <symbol id="i-measure" viewBox="0 0 16 16"><circle cx="3" cy="13" r="1.7" fill="currentColor"/><circle cx="13" cy="3" r="1.7" fill="currentColor"/><path d="M4.3 11.7l7.4-7.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="2 2"/></symbol>
   <symbol id="i-image" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="5.5" cy="6.2" r="1.3" fill="currentColor"/><path d="M2 12l3.8-3.6 2.6 2.4 2.4-2.2L14 11.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
@@ -868,6 +889,11 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
       </div>
     </div>
 
+    <div class="platebar glass" id="plateBar" hidden>
+      <select id="plateSel" aria-label="Imprimante"></select>
+      <span class="pl-custom" id="plateCustom" hidden><input id="plateW" type="number" min="20" max="1000" step="0.1" aria-label="Largeur du plateau en mm"> × <input id="plateD" type="number" min="20" max="1000" step="0.1" aria-label="Profondeur du plateau en mm"> × <input id="plateH" type="number" min="20" max="1000" step="0.1" aria-label="Hauteur d'impression en mm"> mm</span>
+      <span class="pl-out" id="plateOut" role="status"></span>
+    </div>
     <div class="controls" id="controls" hidden>
       <div class="view-pill glass">
       <div class="seg" role="group" aria-label="Vues">
@@ -882,6 +908,7 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
       <button class="tog" id="t-spin" type="button" aria-pressed="false" title="Rotation"><svg aria-hidden="true"><use href="#i-rotate"/></svg>Rotation</button>
       <button class="tog" id="t-grid" type="button" aria-pressed="true" title="Grille de 10 mm"><svg aria-hidden="true"><use href="#i-grid"/></svg>Grille</button>
       <button class="tog" id="t-relief" type="button" aria-pressed="false" title="Relief : chaque surface prend la couleur de son orientation, pour bien voir les détails (touche R)"><svg aria-hidden="true"><use href="#i-relief"/></svg>Relief</button>
+      <button class="tog" id="t-plate" type="button" aria-pressed="false" title="Plateau : le volume de votre imprimante autour de la pièce, pour voir si elle tient (touche P)"><svg aria-hidden="true"><use href="#i-plate"/></svg>Plateau</button>
         <span class="sep" aria-hidden="true"></span>
       <button class="tog" id="t-line" type="button" aria-pressed="false" title="Tous les modèles côte à côte, en taille réelle"><svg aria-hidden="true"><use href="#i-lineup"/></svg>Côte à côte</button>
       <button class="tog" id="t-asm" type="button" aria-pressed="false" title="Remettre les pièces ensemble pour essayer l'assemblage"><svg aria-hidden="true"><use href="#i-puzzle"/></svg>Assembler</button>
@@ -1020,9 +1047,25 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
   <div class="card-b" id="cb-split"><div class="card-in">
       <div class="row-btns"><button class="btn" id="splitBtn" type="button" aria-pressed="false" disabled><svg aria-hidden="true"><use href="#i-scissors"/></svg>Découper la figurine</button></div>
       <div id="splitTools" hidden>
-        <div class="segfull seg2" role="group" aria-label="Ce que le plan coupe">
-          <button type="button" data-cutscope="all" aria-pressed="true">En entier</button>
+        <div class="segfull seg3" role="group" aria-label="Façon de couper">
+          <button type="button" data-cutscope="loop" aria-pressed="false">Contour</button>
           <button type="button" data-cutscope="part" aria-pressed="false">Ciseaux</button>
+          <button type="button" data-cutscope="all" aria-pressed="true">En entier</button>
+        </div>
+        <div id="loopTools" hidden>
+          <p class="foot tight">Pour détacher précisément une aile, un bras, une main ou un doigt : une ligne fait le tour de la jonction, sur la surface, et la coupe la suit exactement.</p>
+          <div class="segfull seg2" role="group" aria-label="Façon de tracer le contour">
+            <button type="button" data-lpmode="auto" aria-pressed="true">Tour en un clic</button>
+            <button type="button" data-lpmode="pts" aria-pressed="false">Point par point</button>
+          </div>
+          <div class="segfull seg2" role="group" aria-label="Forme de la ligne entre deux points">
+            <button type="button" data-lpfold="0" aria-pressed="true">Ligne droite</button>
+            <button type="button" data-lpfold="1" aria-pressed="false">Suit les plis</button>
+          </div>
+          <p class="split-state" id="loopState" role="status"></p>
+          <ul class="lp-parts" id="loopParts" aria-label="Pièces obtenues"></ul>
+          <div class="row-btns"><button class="btn" id="loopMore" type="button" hidden>Trouver les coupes qui manquent</button><button class="btn plain" id="loopSee" type="button" aria-pressed="false" hidden>Voir la face de coupe</button></div>
+          <div class="row-btns"><button class="btn plain" id="loopUndo" type="button" disabled>Annuler le dernier geste</button><button class="btn plain" id="loopClear" type="button" disabled>Tout effacer</button></div>
         </div>
         <p class="foot tight" id="splitScopeNote" hidden>Tracez un trait au ciseau à travers la partie à détacher, en dépassant de chaque côté : en travers du poignet pour la main, du cou pour la tête. La coupe suit votre trait, droit dans la vue ; seule la partie en bleu se détache. Maj aligne le trait. Clic sur une face grise pour couper aussi là, sur une face bleue pour ne plus y couper.</p>
         <div class="segfull seg3" role="group" aria-label="Sens de la coupe">
@@ -1053,7 +1096,7 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
         <div class="row-btns" id="splitCompleteRow" hidden><button class="btn" id="splitComplete" type="button">Couper aussi là où elle tient</button><button class="btn" id="splitSlit" type="button" title="La figurine reste d'un morceau, coupée ici : un second trait de l'autre côté détachera la partie">Couper ici sans détacher</button></div>
         <div class="row-btns"><button class="btn primary" id="splitGo" type="button">Couper en 2 pièces</button><button class="btn plain" id="splitCancel" type="button">Annuler</button></div>
       </div>
-      <p class="foot help" id="splitNote">Coupez une grande figurine en pièces plus petites pour votre imprimante. Les tenons se glissent dans des trous un peu plus larges ; les goupilles s'impriment à part et entrent dans un trou de chaque côté. Le jeu ajoute de la place autour : 0,1 à 0,2 mm en résine, 0,2 à 0,3 mm en filament. Les pièces s'ajoutent à la liste, prêtes à exporter, et « Assembler » les remet ensemble pour vérifier.</p>
+      <p class="foot help" id="splitNote">Coupez une grande figurine en pièces plus petites pour votre imprimante. « Contour » détache une partie précise en suivant une ligne tracée sur la surface, « Ciseaux » coupe tout droit d'un trait, « En entier » coupe toute la figurine par un plan. Au contour, le tenon est sur la petite pièce et le trou dans la grande ; sa taille s'adapte toute seule à la face de coupe (touchez les curseurs pour la choisir vous-même). Les tenons se glissent dans des trous un peu plus larges ; les goupilles s'impriment à part et entrent dans un trou de chaque côté. Le jeu ajoute de la place autour : 0,1 à 0,2 mm en résine, 0,2 à 0,3 mm en filament. Les pièces s'ajoutent à la liste, prêtes à exporter, et « Assembler » les remet ensemble pour vérifier.</p>
   </div></div>
 </section>
 </div>
@@ -1460,6 +1503,7 @@ const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 5000);
 let realSize = true;
 let spinOn = false;
 let painting = false;          // mode peinture : le clic gauche peint, le clic molette tourne la vue, le clic droit la déplace
+let plateOn = false;           // le volume de l'imprimante est affiché
 let scissorsOn = false;       // découpe aux ciseaux : le clic gauche trace le trait
 let supTool = null;           // retouche des supports : 'add' | 'del' | 'protect', le clic gauche sert à l'outil
 let sculpt = null;            // mode sculpture : { it, S, origGeo, geo, cx, ptr, down, last, invert, t, saving }
@@ -2336,6 +2380,13 @@ function contentBox() {
     b.min.y = Math.max(0, b.min.y + dy); b.max.y += dy;
     box.union(b);
   }
+  // le volume de l'imprimante entre dans la vue avec la figurine (sauf en taille réelle, où l'échelle est fixe)
+  if (plateOn && !realSize && !cutMode && !box.isEmpty()) {
+    const S = plateSize(), x = (box.min.x + box.max.x) / 2, z = (box.min.z + box.max.z) / 2;
+    box.min.x = Math.min(box.min.x, x - S[0] / 2); box.max.x = Math.max(box.max.x, x + S[0] / 2);
+    box.min.z = Math.min(box.min.z, z - S[1] / 2); box.max.z = Math.max(box.max.z, z + S[1] / 2);
+    box.max.y = Math.max(box.max.y, Math.min(S[2], Math.max(box.max.y * 1.6, 90)));
+  }
   return box;
 }
 
@@ -2422,6 +2473,7 @@ function setRelief(on, save) {
   if (save) { try { localStorage.setItem(RELIEF_KEY, on ? '1' : '0'); } catch (e) { /* stockage indisponible */ } }
 }
 $('t-relief').addEventListener('click', () => setRelief(reliefU.value < 0.5, true));
+$('t-plate').addEventListener('click', () => setPlate(!plateOn));
 try { if (localStorage.getItem(RELIEF_KEY) === '1') setRelief(true); } catch (e) { /* stockage indisponible */ }
 
 // Apparition : les modèles montent couche par couche pendant que la caméra se pose
@@ -3760,7 +3812,7 @@ function splitBase(it) {
     base: { pos: D.pos.subarray(bf * 3), idx: bidx, col: D.col ? D.col.subarray(bf * 3) : null },
   };
 }
-// ----- Copies en grille sur le plateau (Saturn 4 Ultra 16K) -----
+// ----- Copies en grille sur le plateau (celui de l'imprimante choisie) -----
 const PLATE = [211.68, 118.37];
 const copiesWanted = () => Math.max(1, Math.min(12, Number($('expCopies').value) || 1));
 // Place n exemplaires côte à côte (les pièces gardent leurs positions relatives) ; unit = mm par unité du modèle
@@ -4634,7 +4686,7 @@ function enterLineup(opts = {}) {
   showModelUI(e.it);
   statusEl.hidden = true;
   reveal(true, dir);
-  if (asm) relayout(false);
+  if (asm) { relayout(false); if (asmExplode > 0) setTimeout(() => { if (lineup && asm) { drawScene(); frame(dir, 700, easeOut); wake(); } }, 60); }
   updateHint();
   if (ready.length > lineModels.length) toast(`<strong>${lineModels.length} modèles ${asm ? 'assemblés' : 'côte à côte'}.</strong> Les autres sont trop lourds pour être affichés ensemble.`);
 }
@@ -4834,8 +4886,8 @@ $('asmMerge').addEventListener('click', mergeAssembly);
 // Pendant le réglage, l'aperçu montre les deux pièces un peu écartées, la face de coupe et les tenons.
 // La découpe se fait en arrière-plan et chaque pièce s'ajoute à la liste comme un fichier.
 const CUT_KEY = 'atelier3d.cut';
-const CUT = Object.assign({ dir: 'h', tilt: 0, turn: 0, pos: 0.5, joint: 'peg', shape: 'round', d: 4, h: 5, gap: 0.2, flip: false, scope: 'all' },
-  (() => { try { return JSON.parse(localStorage.getItem(CUT_KEY) || '{}'); } catch (e) { return {}; } })());
+const CUT = Object.assign({ dir: 'h', tilt: 0, turn: 0, pos: 0.5, joint: 'peg', shape: 'round', d: 4, h: 5, gap: 0.2, flip: false, scope: 'loop', lpAuto: true, lpFold: false, lpFit: true },
+  (() => { try { const o = JSON.parse(localStorage.getItem(CUT_KEY) || '{}'); if (o.lpAuto === undefined) delete o.scope; return o; } catch (e) { return {}; } })());
 const saveCutPrefs = () => { try { localStorage.setItem(CUT_KEY, JSON.stringify({ ...CUT, pos: 0.5 })); } catch (e) { /* stockage indisponible */ } };
 const cutPlaneA = new THREE.Plane(), cutPlaneB = new THREE.Plane(), cutPlaneP = new THREE.Plane();
 const cutMatA = reliefize(new THREE.MeshStandardMaterial({ roughness: 0.52, metalness: 0, clippingPlanes: [cutPlaneA, floorPlane], clipShadows: true }));
@@ -4847,6 +4899,7 @@ const cutMatR = reliefize(new THREE.MeshStandardMaterial({ roughness: 0.52, meta
 const cutOffMat = new THREE.MeshBasicMaterial({ color: '#8E8E93', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
 const cutOffEdge = new THREE.LineBasicMaterial({ color: '#636366', transparent: true, opacity: 0.9, depthTest: false });
 const partMode = () => CUT.scope === 'part';
+const loopMode = () => CUT.scope === 'loop';
 const cutFillMat = new THREE.MeshStandardMaterial({ color: '#E3EBF6', roughness: 0.8, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
 const cutPegMat = new THREE.MeshStandardMaterial({ color: '#0A84FF', roughness: 0.4, metalness: 0 });
 const cutHoleMat = new THREE.MeshBasicMaterial({ color: '#2C2C2E', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -4878,7 +4931,7 @@ function cutNormal() {
 // réglages en millimètres de la pièce imprimée → unités du modèle
 function cutOpt() {
   const s = cutMode ? cutMode.it.scale : 1;
-  return { kind: CUT.joint, shape: CUT.shape, d: CUT.d / s, h: CUT.h / s, gap: CUT.gap / s, wall: 1 / s, flip: CUT.flip };
+  return { kind: CUT.joint, shape: CUT.shape, d: CUT.d / s, h: CUT.h / s, gap: CUT.gap / s, wall: 1 / s, flip: CUT.flip, fit: loopMode() && CUT.lpFit };
 }
 function renderCutControls() {
   document.querySelectorAll('[data-cutdir]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cutdir === CUT.dir)));
@@ -4887,19 +4940,24 @@ function renderCutControls() {
   $('splitPos').value = String(Math.round(CUT.pos * 1000));
   $('splitTilt').value = String(CUT.tilt); $('splitTiltOut').textContent = fmt(CUT.tilt, 0) + '°';
   $('splitTurn').value = String(CUT.turn); $('splitTurnOut').textContent = fmt(CUT.turn, 0) + '°';
-  $('jointD').value = String(CUT.d); $('jointDOut').textContent = fmt(CUT.d) + ' mm';
-  $('jointH').value = String(CUT.h); $('jointHOut').textContent = fmt(CUT.h) + ' mm';
+  $('jointD').value = String(CUT.d); $('jointDOut').textContent = loopMode() && CUT.lpFit ? 'auto' : fmt(CUT.d) + ' mm';
+  $('jointH').value = String(CUT.h); $('jointHOut').textContent = loopMode() && CUT.lpFit ? 'auto' : fmt(CUT.h) + ' mm';
   $('jointGap').value = String(CUT.gap); $('jointGapOut').textContent = fmt(CUT.gap, 2) + ' mm';
   $('jointOpts').hidden = CUT.joint === 'none';
   $('jointFlip').hidden = CUT.joint !== 'peg';
   document.querySelectorAll('[data-cutscope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cutscope === CUT.scope)));
   $('splitScopeNote').hidden = !partMode();
+  $('loopTools').hidden = !loopMode();
+  document.querySelectorAll('[data-lpmode]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.lpmode === 'auto') === !!CUT.lpAuto)));
+  document.querySelectorAll('[data-lpfold]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.lpfold === '1') === !!CUT.lpFold)));
+  $('splitPos').closest('.slider').hidden = loopMode();
+  $('splitState').hidden = loopMode();
   // aux ciseaux, c'est le trait qui oriente la coupe : les réglages de sens et d'angle s'effacent
-  document.querySelector('[data-cutdir]').parentElement.hidden = partMode();
-  $('splitTilt').closest('.slider').hidden = partMode();
-  $('splitTurn').closest('.slider').hidden = partMode();
+  document.querySelector('[data-cutdir]').parentElement.hidden = partMode() || loopMode();
+  $('splitTilt').closest('.slider').hidden = partMode() || loopMode();
+  $('splitTurn').closest('.slider').hidden = partMode() || loopMode();
   $('splitPos').closest('.slider').querySelector('span').textContent = partMode() ? 'Décaler' : 'Position';
-  $('splitGo').textContent = partMode() ? (CUT.joint === 'dowel' ? 'Détacher la partie, avec goupilles' : 'Détacher la partie')
+  $('splitGo').textContent = loopMode() ? 'Couper le long du contour' : partMode() ? (CUT.joint === 'dowel' ? 'Détacher la partie, avec goupilles' : 'Détacher la partie')
     : CUT.joint === 'dowel' ? 'Couper en 2 pièces et goupilles' : 'Couper en 2 pièces';
 }
 function startCut() {
@@ -4939,11 +4997,13 @@ function startCut() {
   renderCutControls();
   applyCutMeshes();
   updateCutPlane();
+  if (loopMode()) startLoops();
   updateHint();
 }
 function endCut() {
   const m = cutMode;
   if (!m) return;
+  endLoops(m);
   cutMode = null;
   cutGizmo.detach();
   if (m.raf) cancelAnimationFrame(m.raf);
@@ -4976,7 +5036,8 @@ function updateCutPlane() {
   syncCutPlaneVis(m);
   $('splitPosOut').textContent = fmt((m.c - m.lo) * m.it.scale) + ' mm';
   if (m.raf) return;
-  m.raf = requestAnimationFrame(() => { m.raf = 0; if (cutMode === m) computeCut(); });
+  if (loopMode()) return;
+  m.raf = requestAnimationFrame(() => { m.raf = 0; if (cutMode === m && !loopMode()) computeCut(); });
 }
 function computeCut() {
   const m = cutMode;
@@ -5041,10 +5102,14 @@ function applyCutMeshes() {
   if (!m) return;
   const prev = [m.subP, m.subR];
   m.subP = m.subR = null;
-  if (!partMode()) {
+  if (loopMode()) {
+    m.meshB.geometry = (m.lp && m.lp.geo) || m.g; m.meshB.material = cutMatR; m.meshA.geometry = m.g; m.meshA.visible = false;
+    m.meshB.visible = !(m.lp && m.lp.parts.length);
+  } else if (!partMode()) {
     m.meshA.geometry = m.g; m.meshB.geometry = m.g; m.meshA.material = cutMatA; m.meshB.material = cutMatB;
-    m.meshA.visible = true;
+    m.meshA.visible = m.meshB.visible = true;
   } else if (!localReady(m)) {
+    m.meshB.visible = true;
     m.meshB.geometry = m.g; m.meshB.material = cutMatR; m.meshA.geometry = m.g; m.meshA.visible = false;
   } else {
     m.subP = subGeo(m.g, m.local.mask, 1); m.subR = subGeo(m.g, m.local.mask, 0);
@@ -5139,6 +5204,7 @@ function buildCutVisuals() {
 }
 function renderCutState() {
   const m = cutMode;
+  if (m && loopMode()) { renderLoopState(); return; }
   if (!m || !m.sec) return;
   const el = $('splitState');
   const good = m.ok.filter(Boolean).length, bad = m.ok.length - good;
@@ -5169,6 +5235,7 @@ function renderCutState() {
 // clic dans la vue : sur un tenon pour l'enlever, sur la face de coupe pour en ajouter un
 function cutClick(cx, cy) {
   const m = cutMode;
+  if (m && loopMode()) { loopClick(cx, cy); return; }
   if (!m || !m.sec || m.busy) return;
   const r = renderer.domElement.getBoundingClientRect();
   raycaster.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
@@ -5224,12 +5291,13 @@ function placePlaneObj(m) {
 }
 function setScissors() {
   scissorsOn = !!cutMode && partMode();
+  stage.classList.toggle('contour', !!cutMode && loopMode());
   stage.classList.toggle('scissors', scissorsOn);
   setViewButtons();
 }
 function syncCutPlaneVis(m) {
   if (!m) return;
-  const vis = !partMode() || m.stroked;
+  const vis = !loopMode() && (!partMode() || m.stroked);
   m.planeObj.visible = vis;
   if (vis && cutGizmo.object !== m.planeObj) cutGizmo.attach(m.planeObj);
   else if (!vis && cutGizmo.object) cutGizmo.detach();
@@ -5354,6 +5422,7 @@ function cutFrame() {
   single.mesh.visible = false;
   m.grp.position.copy(single.mesh.position); m.grp.quaternion.copy(single.mesh.quaternion); m.grp.scale.copy(single.mesh.scale);
   m.grp.updateMatrixWorld(true);
+  if (loopMode()) { loopFrame(m); return; }
   const nv = tmpCutN.set(...m.n);
   cutPlaneB.set(tmpCutM.copy(nv).negate(), m.c).applyMatrix4(m.meshB.matrixWorld);
   cutPlaneA.set(nv, -m.c).applyMatrix4(m.meshA.matrixWorld);
@@ -5364,16 +5433,17 @@ function cutFrame() {
 }
 const tmpCutN = new THREE.Vector3(), tmpCutM = new THREE.Vector3();
 // noms des pièces : « Dragon – partie 1 », « Dragon – partie 2 », puis 3 et 4 si l'on recoupe
-function partNames(it, pins) {
+function partNames(it, pins, n = 2) {
   const root = baseName(it.name).replace(/ – (partie \d+|goupilles|coupée?)$/, '');
   let k = 0;
   for (const x of items) { const mm = /^(.*) – partie (\d+)$/.exec(baseName(x.name)); if (mm && mm[1] === root) k = Math.max(k, Number(mm[2])); }
-  const out = [root + ' – partie ' + (k + 1), root + ' – partie ' + (k + 2)];
+  const out = Array.from({ length: n }, (_, i) => root + ' – partie ' + (k + 1 + i));
   if (pins) out.push(root + ' – goupilles');
   return out;
 }
 function runSplit(slit = false) {
   const m = cutMode;
+  if (m && loopMode()) { runLoopCut(); return; }
   if (!m || m.busy || !m.sec || !m.sec.loops.length) return;
   const part = partMode();
   if (slit && !(part && m.local && m.local.attached && m.chosen.length)) return;
@@ -5448,12 +5518,16 @@ document.querySelectorAll('[data-cutscope]').forEach(b => b.addEventListener('cl
   if (!m) return;
   clearTimeout(m.localTimer);
   m.manual = false; m.local = null; m.localBusy = false;
+  endLoops(m);
+  for (const k of ['fillA', 'fillB', 'offFill', 'offLine']) if (m[k]) { m.grp.remove(m[k]); if (k !== 'fillA') m[k].geometry.dispose(); m[k] = null; }
+  for (const o of m.marks.children.slice()) { m.marks.remove(o); o.geometry.dispose(); }
+  if (loopMode()) { $('splitCompleteRow').hidden = true; syncCutPlaneVis(m); applyCutMeshes(); startLoops(); return; }
   if (partMode()) { m.picks = []; m.stroked = false; m.strokeMsg = null; }
   m.center2 = null;
   placePlaneObj(m);
   syncCutPlaneVis(m);
   applyCutMeshes();
-  if (m.sec) computeCut();
+  computeCut();
 }));
 $('splitCancel').addEventListener('click', endCut);
 $('splitGo').addEventListener('click', () => runSplit(false));
@@ -5478,20 +5552,24 @@ for (const [id, key] of [['splitTilt', 'tilt'], ['splitTurn', 'turn']]) {
 $('splitPos').addEventListener('input', () => { CUT.pos = Number($('splitPos').value) / 1000; if (cutMode) cutMode.manual = false; updateCutPlane(); });
 document.querySelectorAll('[data-joint]').forEach(b => b.addEventListener('click', () => {
   CUT.joint = b.dataset.joint; saveCutPrefs(); renderCutControls();
-  if (cutMode && cutMode.sec) { if (!cutMode.manual) autoConns(); else buildCutVisuals(); }
+  if (cutMode && loopMode()) loopAsk('solve');
+  else if (cutMode && cutMode.sec) { if (!cutMode.manual) autoConns(); else buildCutVisuals(); }
 }));
 document.querySelectorAll('[data-jshape]').forEach(b => b.addEventListener('click', () => {
   CUT.shape = b.dataset.jshape; saveCutPrefs(); renderCutControls();
-  if (cutMode && cutMode.sec) { if (!cutMode.manual) autoConns(); else buildCutVisuals(); }
+  if (cutMode && loopMode()) loopAsk('solve');
+  else if (cutMode && cutMode.sec) { if (!cutMode.manual) autoConns(); else buildCutVisuals(); }
 }));
 for (const [id, key] of [['jointD', 'd'], ['jointH', 'h'], ['jointGap', 'gap']]) {
   $(id).addEventListener('input', () => {
-    CUT[key] = Number($(id).value); renderCutControls();
-    if (cutMode && cutMode.sec) { if (!cutMode.manual && key === 'd') autoConns(); else buildCutVisuals(); }
+    CUT[key] = Number($(id).value); if (loopMode() && key !== 'gap') CUT.lpFit = false;
+    renderCutControls();
+    if (cutMode && loopMode()) loopAsk('solve');
+    else if (cutMode && cutMode.sec) { if (!cutMode.manual && key === 'd') autoConns(); else buildCutVisuals(); }
   });
   $(id).addEventListener('change', saveCutPrefs);
 }
-$('jointAuto').addEventListener('click', () => { if (cutMode && cutMode.sec) { cutMode.manual = false; autoConns(); } });
+$('jointAuto').addEventListener('click', () => { if (cutMode && loopMode()) { CUT.lpFit = true; saveCutPrefs(); renderCutControls(); if (cutMode.lp) { for (const l of cutMode.lp.loops) l.conns = null; loopAsk('solve'); } } else if (cutMode && cutMode.sec) { cutMode.manual = false; autoConns(); } });
 // tenons placés automatiquement : sur toutes les faces de coupe, ou sur celles de la partie choisie
 function autoConns() {
   const m = cutMode;
@@ -5500,7 +5578,510 @@ function autoConns() {
   else m.conns = CUT.joint === 'none' ? [] : autoConnectors(m.sec, cutOpt());
   buildCutVisuals();
 }
-$('jointFlip').addEventListener('click', () => { CUT.flip = !CUT.flip; saveCutPrefs(); if (cutMode && cutMode.sec) buildCutVisuals(); });
+$('jointFlip').addEventListener('click', () => { CUT.flip = !CUT.flip; saveCutPrefs(); if (cutMode && loopMode()) loopAsk('solve'); else if (cutMode && cutMode.sec) buildCutVisuals(); });
+
+// ---- Contour : une ligne fermée tracée sur la surface, la coupe la suit exactement ----
+// loopcut.js (en arrière-plan) pose la ligne sur le maillage, cherche les pièces, tend la face de coupe et place les tenons.
+const LP_COLORS = ['#7FB2F0', '#F2A65A', '#84CF78', '#C79BF2', '#F27E9D', '#5FC9C4', '#E5CF57'];
+const lpMats = LP_COLORS.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0, clippingPlanes: [floorPlane], clipShadows: true }));
+const lpPegMat = new THREE.MeshBasicMaterial({ color: '#4B1FE0', transparent: true, opacity: 0.55, depthTest: false, depthWrite: false });
+const lpHoleMat = new THREE.MeshBasicMaterial({ color: '#4B1FE0', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+// trait épais, de largeur constante à l'écran, légèrement avancé vers l'œil pour ne pas scintiller sur la surface
+const lpRes = { value: new THREE.Vector2(1, 1) };
+const lpLineMat = (color, w, alpha, through) => new THREE.ShaderMaterial({
+  uniforms: { uRes: lpRes, uW: { value: w }, uCol: { value: new THREE.Color(color) }, uA: { value: alpha } }, transparent: true, depthTest: !through, depthWrite: false, side: THREE.DoubleSide,
+  vertexShader: 'attribute vec3 b; attribute vec2 k; uniform vec2 uRes; uniform float uW; void main(){ vec4 A = projectionMatrix * modelViewMatrix * vec4(position, 1.0), B = projectionMatrix * modelViewMatrix * vec4(b, 1.0); vec2 d = (B.xy / B.w - A.xy / A.w) * uRes; float l = length(d); d = l > 1e-4 ? d / l : vec2(1.0, 0.0); vec4 p = k.x < 0.5 ? A : B; p.xy += (vec2(-d.y, d.x) * k.y + d * (k.x * 2.0 - 1.0) * 0.5) * uW / uRes * p.w; p.z -= 0.0012 * p.w; gl_Position = p; }',
+  fragmentShader: 'uniform vec3 uCol; uniform float uA; void main(){ gl_FragColor = vec4(uCol, uA); }'
+});
+const lpLine = [lpLineMat('#FFD60A', 3, 1, false), lpLineMat('#FFD60A', 2, 0.28, true)], lpBad = [lpLineMat('#FF3B30', 3, 1, false), lpLineMat('#FF3B30', 2, 0.4, true)], lpStuck = [lpLineMat('#FF9500', 3, 1, false), lpLineMat('#FF9500', 2.5, 0.55, true)];
+const lpDotMat = (through) => new THREE.PointsMaterial({ size: 13, sizeAttenuation: false, map: dotTex, transparent: true, alphaTest: 0.3, vertexColors: true, depthTest: !through, depthWrite: false, opacity: through ? 0.3 : 1 });
+const lpDots = [lpDotMat(false), lpDotMat(true)];
+const lpGeoLine = (P, closed) => {
+  const n = P.length / 3, S = closed ? n : n - 1, a = new Float32Array(S * 12), b = new Float32Array(S * 12), k = new Float32Array(S * 8), I = new Uint32Array(S * 6);
+  for (let i = 0; i < S; i++) {
+    const j = (i + 1) % n;
+    for (let q = 0; q < 4; q++) { for (let c = 0; c < 3; c++) { a[i * 12 + q * 3 + c] = P[i * 3 + c]; b[i * 12 + q * 3 + c] = P[j * 3 + c]; } k[i * 8 + q * 2] = q >> 1; k[i * 8 + q * 2 + 1] = q & 1 ? 1 : -1; }
+    I.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2], i * 6);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('b', new THREE.BufferAttribute(b, 3)); g.setAttribute('k', new THREE.BufferAttribute(k, 2)); g.setIndex(new THREE.BufferAttribute(I, 1));
+  return g;
+};
+function startLoops() {
+  const m = cutMode;
+  if (!m || m.lp) return;
+  const lines = new THREE.Group(), dots = new THREE.Group(), faces = new THREE.Group(), pegs = new THREE.Group(), stuck = new THREE.Group();
+  m.grp.add(lines, dots, faces, pegs, stuck);
+  const lp = m.lp = { w: new Worker('./loopcut.js', { type: 'module' }), ready: false, flight: null, want: null, extra: null, loops: [], sel: null, undo: [], parts: [], sol: null, see: false, seq: 0, msg: '', lines, dots, faces, pegs, stuck, drag: null };
+  lp.w.onmessage = (ev) => { if (cutMode === m && m.lp === lp) { loopReply(m, lp, ev.data); wake(); } };
+  lp.w.onerror = (ev) => { ev.preventDefault(); if (m.lp !== lp) return; lp.flight = null; lp.dead = true; m.busy = false; toast('<strong>Le contour n\'a pas pu démarrer.</strong> Fermez la découpe, puis rouvrez-la.'); renderLoopState(); };
+  const d = m.it.data;
+  lp.scale = m.it.scale;
+  lp.w.postMessage({ op: 'load', pos: d.pos, idx: d.idx, col: d.col || null, scale: m.it.scale });
+  lp.flight = 'load';
+  loopDots(); renderLoopState();
+}
+function lpClear(g) { for (const o of g.children.slice()) { g.remove(o); if (!o.userData.shared) o.geometry.dispose(); } }
+function lpDropParts(m, lp) { for (const o of lp.parts) { m.grp.remove(o); o.geometry.deleteAttribute('position'); o.geometry.deleteAttribute('normal'); o.geometry.dispose(); } lp.parts = []; }
+function endLoops(m) {
+  const lp = m.lp;
+  if (!lp) return;
+  lp.w.terminate();
+  lpDropParts(m, lp);
+  for (const g of [lp.lines, lp.dots, lp.faces, lp.pegs, lp.stuck]) { lpClear(g); m.grp.remove(g); }
+  m.lp = null; m.busy = false;
+  m.meshB.geometry = m.g; if (lp.geo) lp.geo.dispose();
+  m.meshB.visible = true;
+  controls.enabled = true;
+}
+const lpWire = (loops) => loops.map(l => ({ pts: l.pts, closed: l.closed, hint: l.hint, fold: l.fold }));
+// une seule demande à la fois ; pendant un calcul, seule la dernière demande est gardée
+function loopAsk(op, extra) {
+  const m = cutMode, lp = m && m.lp;
+  if (!lp || lp.dead) return;
+  if (op === 'line' || op === 'solve') { if (op === 'solve' || lp.want !== 'solve') lp.want = op; }
+  else lp.extra = { op, ...extra };
+  loopPump(m, lp);
+}
+function loopPump(m, lp) {
+  if (lp.flight || !lp.ready) return;
+  const seq = ++lp.seq;
+  if (lp.extra) { const x = lp.extra; lp.extra = null; lp.flight = x.op; lp.w.postMessage({ ...x, seq }); }
+  else if (lp.want) {
+    const op = lp.want; lp.want = null; lp.flight = op;
+    lp.w.postMessage({ op, loops: lpWire(lp.loops), opt: cutOpt(), manual: lp.loops.map(l => l.conns || null), seq });
+  }
+  renderLoopState();
+}
+function loopReply(m, lp, r) {
+  if (r.type === 'welding') { lp.weld = r.shells; renderLoopState(); return; }
+  const was = lp.flight; lp.flight = null;
+  if (r.type === 'loaded') {
+    lp.ready = true; lp.open = r.open; lp.apart = r.apart;
+    if (r.pos) {                                       // coques soudées : l'aperçu montre la surface unique
+      const g = lp.geo = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(r.pos, 3)); g.setIndex(new THREE.BufferAttribute(r.idx, 1));
+      g.computeVertexNormals(); g.boundingBox = m.g.boundingBox; g.boundingSphere = m.g.boundingSphere;
+      applyCutMeshes();
+    }
+  }
+  else if (r.type === 'auto') {
+    lp.msg = '';
+    if (!r.loop) lp.msg = 'Aucun tour trouvé ici : cliquez un peu à côté, ou tracez point par point.';
+    else { loopSave(lp); lp.loops.push({ pts: r.loop.pts, closed: true, hint: r.loop.hint, fold: !!CUT.lpFold, conns: null }); lp.sel = null; lp.want = 'solve'; }
+    loopDots();
+  } else if (r.type === 'complete') {
+    if (!r.add.length) lp.msg = 'Aucune autre coupe trouvée : ajoutez un contour là où passe la ligne orange.';
+    else { loopSave(lp); for (const l of r.add) lp.loops.push({ pts: l.pts, closed: true, hint: l.hint || null, fold: !!l.fold, conns: null }); lp.want = 'solve'; lp.msg = r.ok ? '' : 'Des coupes ont été ajoutées, mais la partie tient encore ailleurs.'; }
+    loopDots();
+  } else if (r.type === 'line') { if (!lp.want) loopLines(lp, r.lines); }
+  else if (r.type === 'solved') { if (!(lp.want === 'solve' && lp.loops.length !== r.lines.length)) loopSolved(m, lp, r); }
+  else if (r.type === 'split') { loopDone(m, lp, r); return; }
+  else if (r.type === 'error') {
+    m.busy = false; lp.msg = 'Le calcul a échoué ici : déplacez un point ou annulez le dernier geste.';
+    if (was === 'load') lp.dead = true;
+  }
+  loopPump(m, lp); renderLoopState();
+}
+function loopLines(lp, lines) {
+  lpClear(lp.lines); lp.lineData = lines;
+  for (const l of lines) {
+    if (l.pos.length < 6) continue;
+    const g = lpGeoLine(l.pos, l.closed && !l.err), M = l.err ? lpBad : lpLine;
+    [1, 0].forEach(k => { const o = new THREE.Mesh(g, M[k]); o.renderOrder = 14 - k; o.frustumCulled = false; o.raycast = () => {}; lp.lines.add(o); });
+  }
+}
+function loopSolved(m, lp, r) {
+  lp.sol = r;
+  loopLines(lp, r.lines);
+  lpDropParts(m, lp); lpClear(lp.faces); lpClear(lp.pegs); lpClear(lp.stuck);
+  lp.order = null;
+  if (r.lab && r.NR > 1) {
+    lp.order = r.areas.map((a, i) => i).sort((a, b) => r.areas[b] - r.areas[a]);
+    lp.order.forEach((k, i) => {
+      const o = new THREE.Mesh(subGeo(lp.geo || m.g, r.lab, k), i ? lpMats[(i - 1) % lpMats.length] : cutMatR);
+      o.castShadow = o.receiveShadow = true; o.raycast = () => {}; o.userData.small = i > 0;
+      m.grp.add(o); lp.parts.push(o);
+    });
+  }
+  const sq = CUT.shape === 'square';
+  for (const f of r.faces) {
+    if (f.stuck) {
+      if (f.path && f.path.length >= 6) { const g = lpGeoLine(f.path, false); [1, 0].forEach(k => { const o = new THREE.Mesh(g, lpStuck[k]); o.renderOrder = 16 - k; o.frustumCulled = false; o.raycast = () => {}; lp.stuck.add(o); }); }
+      continue;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(f.pos, 3)); g.setIndex(new THREE.BufferAttribute(f.idx, 1)); g.computeVertexNormals();
+    const o = new THREE.Mesh(g, cutFillMat); o.userData.face = f; lp.faces.add(o);
+    const n = new THREE.Vector3(...f.n), base = new THREE.Matrix4().makeBasis(new THREE.Vector3(...f.u), n, new THREE.Vector3(...f.v)), q = new THREE.Quaternion().setFromUnitVectors(UP, n);
+    if (sq) { const u = new THREE.Vector3(...f.u), w = new THREE.Vector3().crossVectors(u, n); q.setFromRotationMatrix(base.makeBasis(u, n, w)); }
+    f.joints.forEach((j, i) => {
+      const L = j.two ? j.h * 2 : j.h, geo = sq ? new THREE.BoxGeometry(j.d, L, j.d) : new THREE.CylinderGeometry(j.d / 2, j.d / 2, L, 32);
+      const s = new THREE.Mesh(geo, lpPegMat); s.quaternion.copy(q); s.position.set(...j.p).addScaledVector(n, j.two ? 0 : j.dir * j.h / 2); s.renderOrder = 12; s.userData.conn = [f, i];
+      const disc = new THREE.Mesh((sq ? new THREE.PlaneGeometry(j.d, j.d) : new THREE.CircleGeometry(j.d / 2, 32)).rotateX(-Math.PI / 2), lpHoleMat); disc.quaternion.copy(q); disc.position.set(...j.p); disc.userData.disc = true; disc.userData.conn = [f, i];
+      lp.pegs.add(s, disc);
+    });
+  }
+  loopVisible(m, lp); applyCutMeshes();
+}
+function loopVisible(m, lp) {
+  const see = lp.see && lp.faces.children.length > 0;
+  for (const o of lp.parts) o.visible = !(see && o.userData.small);
+  lp.faces.visible = see;
+  for (const o of lp.pegs.children) o.visible = o.userData.disc ? see : true;
+  m.meshB.visible = !lp.parts.length;
+  renderer.shadowMap.needsUpdate = true;
+}
+// points de tous les contours, dans l'ordre ; le premier point d'une ligne ouverte est vert
+function loopDots() {
+  const m = cutMode, lp = m && m.lp;
+  if (!lp) return;
+  lpClear(lp.dots);
+  const P = [], C = [];
+  lp.loops.forEach((l, a) => l.pts.forEach((p, b) => {
+    P.push(...p);
+    const on = lp.sel && lp.sel[0] === a && lp.sel[1] === b;
+    C.push(...(on ? [1, 0.23, 0.19] : !l.closed && b === 0 && l.pts.length > 2 ? [0.12, 0.82, 0.35] : [1, 1, 1]));
+  }));
+  if (!P.length) return;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  for (const k of [1, 0]) { const o = new THREE.Points(g, lpDots[k]); o.renderOrder = 18 - k; o.frustumCulled = false; o.raycast = () => {}; lp.dots.add(o); }
+}
+const loopCopy = (L) => L.map(l => ({ ...l, pts: l.pts.map(p => p.slice()), conns: l.conns ? l.conns.map(c => c.slice()) : null }));
+function loopSave(lp) { lp.undo.push(loopCopy(lp.loops)); if (lp.undo.length > 60) lp.undo.shift(); }
+function loopChanged(op = 'solve') { const lp = cutMode.lp; lp.msg = ''; loopDots(); if (!lp.loops.length) { lp.want = null; loopReset(); } else loopAsk(op); renderLoopState(); }
+function loopReset() {
+  const m = cutMode, lp = m.lp;
+  lp.sol = null; lp.lineData = null; lpDropParts(m, lp);
+  for (const g of [lp.lines, lp.faces, lp.pegs, lp.stuck]) lpClear(g);
+  loopVisible(m, lp); wake();
+}
+function loopUndo() {
+  const lp = cutMode && cutMode.lp;
+  if (!lp || !lp.undo.length || cutMode.busy) return;
+  lp.loops = lp.undo.pop(); lp.sel = null; loopChanged();
+}
+const lpV = new THREE.Vector3();
+const lpScreen = (m, p) => { lpV.set(p[0], p[1], p[2]).applyMatrix4(m.grp.matrixWorld); const [x, y] = toScreen(lpV); return [x, y]; };
+// point de contour sous la souris (ceux de face d'abord)
+function loopDotAt(cx, cy, reach = 11) {
+  const m = cutMode, lp = m && m.lp;
+  if (!lp || !loopMode()) return null;
+  const r = stage.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, hits = [];
+  lp.loops.forEach((l, a) => l.pts.forEach((p, b) => { const [u, v] = lpScreen(m, p), d = Math.hypot(u - x, v - y); if (d <= reach) hits.push({ a, b, d, z: lpV.set(...p).applyMatrix4(m.grp.matrixWorld).distanceTo(camera.position) }); }));
+  if (!hits.length) return null;
+  const hp = pick(cx, cy), zs = hp ? hp.point.distanceTo(camera.position) + 0.06 * m.radius * m.it.scale : Infinity;
+  const front = hits.filter(h => h.z <= zs);
+  return (front.length ? front : []).sort((p, q) => p.d - q.d)[0] || null;
+}
+// clic sur une ligne fermée : à quel endroit de la suite de points l'insérer
+function loopLineAt(local, cx, cy) {
+  const m = cutMode, lp = m.lp, D = lp.lineData;
+  if (!D) return null;
+  const r = stage.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, near = 0.05 * m.radius;
+  let best = null;
+  D.forEach((l, a) => {
+    if (!lp.loops[a] || !lp.loops[a].closed) return;
+    const P = l.pos, n = P.length / 3;
+    for (let i = 0; i < n; i++) {
+      if (Math.hypot(P[i * 3] - local.x, P[i * 3 + 1] - local.y, P[i * 3 + 2] - local.z) > near) continue;
+      const [u, v] = lpScreen(m, [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]), d = Math.hypot(u - x, v - y);
+      if (d < 8 && (!best || d < best.d)) best = { a, i, d };
+    }
+  });
+  if (!best) return null;
+  const P = D[best.a].pos, n = P.length / 3, at = lp.loops[best.a].pts.map(p => { let b = 0, bd = Infinity; for (let i = 0; i < n; i++) { const d = (P[i * 3] - p[0]) ** 2 + (P[i * 3 + 1] - p[1]) ** 2 + (P[i * 3 + 2] - p[2]) ** 2; if (d < bd) { bd = d; b = i; } } return b; });
+  let k = 0, bd = Infinity;
+  at.forEach((q, j) => { const d = (best.i - q + n) % n; if (d < bd) { bd = d; k = j; } });
+  return { a: best.a, after: k };
+}
+function loopClick(cx, cy) {
+  const m = cutMode, lp = m.lp;
+  if (!lp || m.busy || !lp.ready) return;
+  if (lp.see && lp.faces.children.length) { loopPegClick(m, lp, cx, cy); return; }
+  const open = lp.loops.findIndex(l => !l.closed);
+  const hp = pick(cx, cy);
+  if (!hp) { if (lp.sel) { lp.sel = null; loopDots(); renderLoopState(); } return; }
+  const v = m.grp.worldToLocal(hp.point.clone()), p = [v.x, v.y, v.z];
+  if (open < 0) {
+    const on = loopLineAt(v, cx, cy);
+    if (on) { loopSave(lp); const l = lp.loops[on.a]; l.pts.splice(on.after + 1, 0, p); l.conns = null; l.hint = null; lp.sel = [on.a, on.after + 1]; loopChanged(); return; }
+  }
+  if (CUT.lpAuto && open < 0) { if (lp.flight === 'auto') return; lp.msg = ''; loopAsk('auto', { p }); return; }
+  loopSave(lp);
+  if (open < 0) lp.loops.push({ pts: [p], closed: false, hint: null, fold: !!CUT.lpFold, conns: null });
+  else lp.loops[open].pts.push(p);
+  lp.sel = null;
+  loopChanged();
+}
+function loopClose() {
+  const lp = cutMode && cutMode.lp, l = lp && lp.loops.find(x => !x.closed);
+  if (!l) return false;
+  if (l.pts.length < 3) { toast('Il faut au moins <strong>3 points</strong> pour fermer le contour.'); return true; }
+  loopSave(lp); l.closed = true; loopChanged();
+  return true;
+}
+function loopPegClick(m, lp, cx, cy) {
+  const r = renderer.domElement.getBoundingClientRect();
+  raycaster.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
+  const h = raycaster.intersectObjects([...lp.pegs.children.filter(o => o.userData.disc), ...lp.faces.children], false)[0];
+  if (!h) return;
+  const c = h.object.userData.conn, f = c ? c[0] : h.object.userData.face, l = lp.loops[f.loop];
+  if (CUT.joint === 'none') { toast('Choisissez <strong>Tenons</strong> ou <strong>Goupilles</strong> pour en placer.'); return; }
+  loopSave(lp);
+  l.conns = f.joints.map(j => [j.x, j.y]);
+  if (c) l.conns.splice(c[1], 1);
+  else { const p = m.grp.worldToLocal(h.point.clone()); l.conns.push([p.x * f.u[0] + p.y * f.u[1] + p.z * f.u[2], p.x * f.v[0] + p.y * f.v[1] + p.z * f.v[2]]); }
+  loopChanged();
+}
+// glisser un point : la ligne suit en direct, les pièces se recalculent au relâchement
+stage.addEventListener('pointerdown', (e) => {
+  const m = cutMode, lp = m && m.lp;
+  if (!lp || !loopMode() || e.button !== 0 || e.target !== renderer.domElement || m.busy || !lp.ready || lp.see) return;
+  const h = loopDotAt(e.clientX, e.clientY);
+  if (!h) return;
+  e.stopPropagation(); e.preventDefault();
+  lp.drag = { ...h, x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
+}, true);
+window.addEventListener('pointermove', (e) => {
+  const m = cutMode, lp = m && m.lp, d = lp && lp.drag;
+  if (!d || e.pointerId !== d.id) return;
+  if (!d.moved) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return; d.moved = true; loopSave(lp); lp.sel = [d.a, d.b]; }
+  // une seule recherche de point par image, avec la dernière position de la souris
+  d.at = [e.clientX, e.clientY];
+  if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (cutMode === m && m.lp === lp) loopDrag(m, lp, d); });
+});
+function loopDrag(m, lp, d) {
+  const hp = d.at && pick(d.at[0], d.at[1]), l = lp.loops[d.a];
+  d.at = null;
+  if (!hp || !l) return;
+  const v = m.grp.worldToLocal(hp.point.clone());
+  l.pts[d.b] = [v.x, v.y, v.z]; l.conns = null; l.hint = null;
+  loopDots(); loopAsk('line');
+}
+window.addEventListener('pointerup', (e) => {
+  const m = cutMode, lp = m && m.lp, d = lp && lp.drag;
+  if (!d || e.pointerId !== d.id) return;
+  lp.drag = null; down = null;
+  if (d.raf) { cancelAnimationFrame(d.raf); loopDrag(m, lp, d); }
+  if (d.moved) { loopChanged(); return; }
+  const l = lp.loops[d.a];
+  if (!l.closed && d.b === 0 && l.pts.length > 2) { loopClose(); return; }
+  lp.sel = lp.sel && lp.sel[0] === d.a && lp.sel[1] === d.b ? null : [d.a, d.b];
+  loopDots(); renderLoopState();
+});
+window.addEventListener('pointercancel', () => { const lp = cutMode && cutMode.lp; if (lp && lp.drag) { const mv = lp.drag.moved; lp.drag = null; if (mv) loopChanged(); } });
+function loopKey(e) {
+  const m = cutMode, lp = m.lp;
+  if (!lp || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '') && e.target.type !== 'range') return false;
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); loopUndo(); return true; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (e.key === 'Enter' && (!e.target.closest || !e.target.closest('button')) && lp.loops.some(l => !l.closed)) { e.preventDefault(); loopClose(); return true; }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && !m.busy) {
+    e.preventDefault();
+    const open = lp.loops.find(l => !l.closed), s = lp.sel || (open ? [lp.loops.indexOf(open), open.pts.length - 1] : null);
+    if (!s) return true;
+    loopSave(lp);
+    const l = lp.loops[s[0]]; l.pts.splice(s[1], 1); l.conns = null; l.hint = null;
+    if (l.pts.length < (l.closed ? 3 : 1)) lp.loops.splice(s[0], 1);
+    lp.sel = null; loopChanged();
+    return true;
+  }
+  if (e.key === 'Escape' && !lp.see && lp.loops.length && !lp.loops.some(l => !l.closed)) {
+    if (lp.sel) { lp.sel = null; loopDots(); renderLoopState(); } else toast('Vos contours sont gardés : cliquez <strong>Annuler</strong> dans le panneau pour quitter la découpe.');
+    return true;
+  }
+  if (e.key === 'Escape' && (lp.see || lp.loops.some(l => !l.closed))) {
+    if (lp.see) { lp.see = false; loopVisible(m, lp); renderLoopState(); } else { loopSave(lp); lp.loops = lp.loops.filter(l => l.closed); lp.sel = null; loopChanged(); }
+    return true;
+  }
+  return false;
+}
+function loopFrame(m) {
+  const lp = m.lp;
+  renderer.getDrawingBufferSize(lpRes.value); lpRes.value.multiplyScalar(1 / renderer.getPixelRatio());
+  if (lp && lp.ready && lp.scale !== m.it.scale) { lp.scale = m.it.scale; lp.w.postMessage({ op: 'scale', scale: lp.scale }); if (lp.loops.length) loopAsk('solve'); }
+}
+function renderLoopState() {
+  const m = cutMode, lp = m && m.lp, el = $('loopState');
+  if (!lp) return;
+  const S = lp.sol, faces = S ? S.faces : [], stuck = faces.some(f => f.stuck), open = lp.loops.find(l => !l.closed), err = S && lp.loops.length ? S.lines.map(l => l.err).find(Boolean) : null;
+  const calc = lp.flight === 'solve' || lp.want === 'solve', good = !!(S && S.NR > 1 && !stuck && !err && !open && lp.loops.length);
+  let txt = '', warn = false;
+  if (m.busy) txt = 'Découpe en cours…';
+  else if (lp.dead) { txt = 'Pas assez de mémoire pour tracer un contour sur ce modèle : allégez-le d\'abord (Réparation, « Alléger »).'; warn = true; }
+  else if (!lp.ready) txt = lp.weld ? 'Préparation : les ' + lp.weld + ' volumes qui composent la figurine sont soudés en un seul (jusqu\'à 30 s)…' : 'Préparation du modèle…';
+  else if (lp.flight === 'auto') txt = 'Recherche du tour le plus court…';
+  else if (lp.flight === 'complete') txt = 'Recherche des autres endroits où la partie tient (jusqu\'à 20 s)…';
+  else if (lp.msg) { txt = lp.msg; warn = true; }
+  else if (!lp.loops.length) txt = CUT.lpAuto ? 'Cliquez sur la jonction à couper : le poignet, l\'épaule, la base de l\'aile.' : 'Cliquez un premier point sur la jonction à couper.';
+  else if (open) txt = pl(open.pts.length, 'point', 'points') + '. ' + (open.pts.length < 3 ? 'Continuez autour de la partie, en tournant la figurine.' : 'Recliquez sur le point vert, ou touche Entrée, pour fermer.');
+  else if (calc) txt = 'Calcul de la coupe…';
+  else if (err === 'cross') { txt = 'La ligne se croise : déplacez un point pour la démêler.'; warn = true; }
+  else if (err) { txt = 'La ligne ne passe pas entre deux points : ' + (lp.apart ? 'cette figurine est faite de volumes séparés, gardez tous les points sur le même.' : 'rapprochez-les ou ajoutez-en un.'); warn = true; }
+  else if (stuck) { txt = 'La partie tient encore au reste, en suivant la ligne orange. Ajoutez un contour à cet endroit.'; warn = true; }
+  else if (good) {
+    const F = faces.filter(f => !f.stuck), nJ = F.reduce((n, f) => n + f.joints.length, 0), word = CUT.joint === 'dowel' ? ['goupille', 'goupilles'] : ['tenon', 'tenons'], W = new Set(F.flatMap(f => f.warn));
+    txt = S.NR + ' pièces' + (CUT.joint === 'none' ? '.' : ', ' + (nJ ? pl(nJ, word[0], word[1]) : 'aucun' + (CUT.joint === 'dowel' ? 'e ' : ' ') + word[0]) + '.');
+    if (CUT.joint !== 'none') {
+      const ds = F.flatMap(f => f.joints.map(j => j.d * m.it.scale)), dm = ds.length ? Math.min(...ds) : 0;
+      if (ds.length && CUT.lpFit) { const dx = Math.max(...ds); txt = txt.slice(0, -1) + ' de ' + (dx - dm > 0.1 ? fmt(dm) + ' à ' : '') + fmt(dx) + ' mm.'; }
+      else if (ds.length && dm < CUT.d - 0.05) txt += ' Diamètre réduit à ' + fmt(dm) + ' mm pour tenir dans la face de coupe.';
+      if (W.has('short')) txt += ' Profondeur réduite pour ne pas ressortir.';
+      const sans = F.filter(f => !f.joints.length), un = CUT.joint === 'dowel' ? 'une goupille' : 'un tenon';
+      if (sans.length) txt += (sans.some(f => f.warn.includes('thin')) ? ' Pas assez d\'épaisseur derrière une face pour ' + un + (CUT.joint === 'peg' ? ' : essayez « Changer de côté », sinon' : ' :') : ' Une face est trop petite pour ' + un + ' :') + ' cette pièce se colle bord à bord.';
+    }
+    if (F.some(f => f.out > 0.15)) { txt += ' La face de coupe ressort un peu de la figurine : ajoutez un point là où la ligne fait un grand saut.'; warn = true; }
+  }
+  if (lp.see && good && CUT.joint !== 'none') txt += ' Cliquez sur la face pour ajouter un tenon, sur un tenon pour l\'enlever.';
+  el.textContent = txt; el.classList.toggle('warn', warn);
+  $('loopParts').innerHTML = good && S.ext && lp.order ? lp.order.map((k, i) => {
+    const E = S.ext[k], F = plateFit(E, m.it.scale), col = i ? LP_COLORS[(i - 1) % LP_COLORS.length] : '#' + cutMatR.color.getHexString();
+    return '<li><i style="background:' + col + '"></i><span>' + (i ? 'Pièce ' + (i + 1) : 'Le reste') + ' : ' + F.dims + ' mm<br><span class="' + F.cls + '">' + F.txt + '</span></span></li>';
+  }).join('') : '';
+  $('loopMore').hidden = !(stuck && !lp.flight && !lp.want && !open);
+  $('loopSee').hidden = !(good && faces.length);
+  $('loopSee').setAttribute('aria-pressed', String(lp.see));
+  $('loopSee').textContent = lp.see ? 'Revoir toute la figurine' : 'Voir la face de coupe';
+  $('loopUndo').disabled = !lp.undo.length || m.busy;
+  $('loopClear').disabled = !lp.loops.length || m.busy;
+  $('splitGo').disabled = m.busy || !good || calc || !!lp.flight;
+  $('splitCompleteRow').hidden = true;
+}
+$('loopUndo').addEventListener('click', loopUndo);
+$('loopClear').addEventListener('click', () => { const lp = cutMode && cutMode.lp; if (!lp || cutMode.busy) return; loopSave(lp); lp.loops = []; lp.sel = null; lp.see = false; loopChanged(); });
+$('loopMore').addEventListener('click', () => { const lp = cutMode && cutMode.lp; if (lp) { lp.msg = ''; loopAsk('complete', { loops: lpWire(lp.loops) }); } });
+$('loopSee').addEventListener('click', () => { const lp = cutMode && cutMode.lp; if (lp) { lp.see = !lp.see; loopVisible(cutMode, lp); renderLoopState(); } });
+document.querySelectorAll('[data-lpmode]').forEach(b => b.addEventListener('click', () => { CUT.lpAuto = b.dataset.lpmode === 'auto'; saveCutPrefs(); renderCutControls(); updateHint(); if (cutMode && cutMode.lp) { cutMode.lp.msg = ''; renderLoopState(); } }));
+document.querySelectorAll('[data-lpfold]').forEach(b => b.addEventListener('click', () => {
+  CUT.lpFold = b.dataset.lpfold === '1'; saveCutPrefs(); renderCutControls();
+  const lp = cutMode && cutMode.lp;
+  if (!lp || !lp.loops.length) return;
+  loopSave(lp);
+  const only = lp.sel ? lp.sel[0] : lp.loops.length - 1;            // le contour choisi, sinon le dernier
+  lp.loops[only].fold = CUT.lpFold; lp.loops[only].conns = null; loopChanged();
+}));
+function runLoopCut() {
+  const m = cutMode, lp = m.lp;
+  if (!lp || m.busy || lp.flight || lp.want || !lp.sol || lp.sol.NR < 2) return;
+  const it = m.it, off = it.orig && it.offset ? it.offset : [0, 0, 0], home = it.home || [0, 0, 0];
+  lp.names = partNames(it, CUT.joint === 'dowel', lp.sol.NR);
+  lp.kind = CUT.joint; m.busy = true; lp.flight = 'cut';
+  lp.w.postMessage({ op: 'cut', loops: lpWire(lp.loops), opt: cutOpt(), manual: lp.loops.map(l => l.conns || null), home: [home[0] + off[0], home[1] + off[1], home[2] + off[2]], scale: it.scale, titles: lp.names, col: !!it.data.col });
+  renderLoopState();
+}
+function loopDone(m, lp, r) {
+  m.busy = false;
+  if (!r.files.length) { toast('<strong>Rien n\'a été détaché.</strong> La partie tient encore au reste.'); renderLoopState(); return; }
+  const names = lp.names, NR = r.files.length - (r.pins ? 1 : 0);
+  const files = r.files.map((f, k) => new File([f.bytes], (r.pins && k === NR ? names[names.length - 1] : names[k]) + '.' + f.ext, { type: f.ext === 'stl' ? 'model/stl' : 'model/3mf', lastModified: Date.now() + k }));
+  const word = lp.kind === 'dowel' ? ['goupille', 'goupilles'] : ['tenon', 'tenons'];
+  endCut();
+  const before = new Set(items);
+  addFiles(files);
+  const fresh = items.filter(x => !before.has(x));
+  pendingAsm = fresh.length >= 2 ? { ids: fresh.map(x => x.id), explode: 0.3 } : null;
+  const msg = ['<strong>' + NR + ' pièces créées' + (r.placed ? ', avec ' + pl(r.placed, word[0], word[1]) : '') + '.</strong> L\'original n\'a pas changé.'];
+  if (r.warn.includes('short')) msg.push('Des ' + word[1] + ' ont été raccourcis pour ne pas traverser la pièce.');
+  toast(msg.join(' '));
+}
+
+// ---------- Plateau de l'imprimante ----------
+// Le volume d'impression autour de la figurine, et la réponse à « est-ce que ça tient ? » : telle quelle, tournée ou inclinée.
+const PLATE_KEY = 'atelier3d.plate', PLATES = { s16k: { name: 'Saturn 4 Ultra 16K', s: [211.68, 118.37, 220] }, custom: { name: 'Autre imprimante…', s: null } };
+const PL = Object.assign({ on: false, id: 's16k', custom: [153, 77, 165] }, (() => { try { return JSON.parse(localStorage.getItem(PLATE_KEY) || '{}'); } catch (e) { return {}; } })());
+if (!PLATES[PL.id]) PL.id = 's16k';
+if (!Array.isArray(PL.custom) || PL.custom.length !== 3 || PL.custom.some(x => !(x >= 20 && x <= 1000))) PL.custom = [153, 77, 165];
+const plateSize = () => PLATES[PL.id].s || PL.custom;
+let plateLast = '';
+const plateGrp = new THREE.Group(); plateGrp.visible = false; scene.add(plateGrp);
+const plateFill = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0A84FF', transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }));
+const plateEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)), new THREE.LineBasicMaterial({ color: '#0A84FF', transparent: true, opacity: 0.8 }));
+for (const o of [plateFill, plateEdge]) { o.raycast = () => {}; plateGrp.add(o); }
+// points les plus écartés dans une centaine de directions : ils suffisent pour essayer toutes les orientations
+const plateDirs = (() => { const D = []; for (let i = 0; i < 60; i++) { const z = 1 - (i + 0.5) / 60, r = Math.sqrt(1 - z * z), a = i * 2.39996; D.push([r * Math.cos(a), z, r * Math.sin(a)]); } D.push([1, 0, 0], [0, 1, 0], [0, 0, 1]); return D; })();
+function plateHull(it) {
+  if (it._hull && it._hull.pos === it.data.pos) return it._hull.E;
+  const P = it.data.pos, st = Math.max(1, Math.floor(P.length / 3 / 120000)) * 3, D = plateDirs, hi = new Float64Array(D.length).fill(-Infinity), lo = new Float64Array(D.length).fill(Infinity), H = new Int32Array(D.length), L = new Int32Array(D.length);
+  for (let i = 0; i < P.length; i += st) { const x = P[i], y = P[i + 1], z = P[i + 2]; for (let k = 0; k < D.length; k++) { const d = D[k], q = x * d[0] + y * d[1] + z * d[2]; if (q > hi[k]) { hi[k] = q; H[k] = i; } if (q < lo[k]) { lo[k] = q; L[k] = i; } } }
+  const E = [...new Set([...H, ...L])].map(i => [P[i], P[i + 1], P[i + 2]]);
+  // les trois axes exactement, sur tous les points
+  const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], w = [0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { if (P[i + k] < b[k]) { b[k] = P[i + k]; w[k] = i; } if (P[i + k] > b[k + 3]) { b[k + 3] = P[i + k]; w[k + 3] = i; } }
+  for (const i of w) E.push([P[i], P[i + 1], P[i + 2]]);
+  it._hull = { pos: P, E };
+  return E;
+}
+// dépassement (en mm) d'une pièce posée avec « haut » donné, au meilleur tour sur elle-même
+function plateOver(E, s, up, S, turns) {
+  const u = Math.abs(up[1]) < 0.9 ? [up[2], 0, -up[0]] : [1, 0, 0].map((x, i) => x - up[0] * up[i]), l = Math.hypot(...u), a = u.map(x => x / l), b = [up[1] * a[2] - up[2] * a[1], up[2] * a[0] - up[0] * a[2], up[0] * a[1] - up[1] * a[0]];
+  let y0 = Infinity, y1 = -Infinity;
+  const Q = E.map(p => { const y = p[0] * up[0] + p[1] * up[1] + p[2] * up[2]; y0 = Math.min(y0, y); y1 = Math.max(y1, y); return [p[0] * a[0] + p[1] * a[1] + p[2] * a[2], p[0] * b[0] + p[1] * b[1] + p[2] * b[2]]; });
+  const oh = Math.max(0, (y1 - y0) * s - S[2]);
+  let best = Infinity;
+  for (let k = 0; k < turns; k++) {
+    const t = Math.PI * k / turns, c = Math.cos(t), n = Math.sin(t);
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const [x, z] of Q) { const X = x * c + z * n, Z = z * c - x * n; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z; }
+    best = Math.min(best, Math.max(oh, (x1 - x0) * s - S[0], (z1 - z0) * s - S[1], 0));
+  }
+  return best;
+}
+function plateFit(E, s) {
+  const S = plateSize(), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (const p of E) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+  const d = [0, 1, 2].map(k => (hi[k] - lo[k]) * s), dims = 'L ' + fmt(d[0], 0) + ' × P ' + fmt(d[2], 0) + ' × H ' + fmt(d[1], 0);
+  const over = Math.max(0, d[0] - S[0], d[2] - S[1], d[1] - S[2]);
+  if (over < 0.05) return { dims, over: 0, cls: 'ok', txt: 'tient sur le plateau' };
+  if (plateOver(E, s, [0, 1, 0], S, 90) < 0.05) return { dims, over, cls: 'ok', txt: 'tient en la tournant sur le plateau' };
+  let best = Infinity;
+  for (const u of plateDirs) { const o = plateOver(E, s, u, S, 36); if (o < best) best = o; if (best < 0.05) break; }
+  if (best < 0.05) return { dims, over, cls: 'warn', txt: 'tient seulement couchée ou inclinée' };
+  return { dims, over, cls: 'err', txt: 'trop grande : dépasse de ' + fmt(Math.max(1, best), 0) + ' mm au mieux' };
+}
+function setPlate(on, save = true) {
+  plateOn = on; PL.on = on; plateLast = ''; 
+  $('t-plate').setAttribute('aria-pressed', String(on));
+  if (save) { plateStore(); if (!realSize) frame(currentDir(), 500); }
+  wake();
+}
+function plateStore() { try { localStorage.setItem(PLATE_KEY, JSON.stringify(PL)); } catch (e) { /* stockage indisponible */ } }
+function plateModel() {
+  const S = plateSize();
+  PLATE[0] = S[0]; PLATE[1] = S[1];                    // les copies en grille suivent aussi le plateau choisi
+  $('plateSel').value = PL.id; $('plateCustom').hidden = PL.id !== 'custom';
+  ['plateW', 'plateD', 'plateH'].forEach((id, k) => { if (document.activeElement !== $(id)) $(id).value = String(PL.custom[k]); });
+  plateLast = ''; 
+  if (cutMode && loopMode()) renderLoopState();
+}
+$('plateSel').innerHTML = Object.entries(PLATES).map(([k, p]) => '<option value="' + k + '">' + p.name + '</option>').join('');
+$('plateSel').addEventListener('change', () => { PL.id = $('plateSel').value; plateStore(); plateModel(); });
+['plateW', 'plateD', 'plateH'].forEach((id, k) => $(id).addEventListener('input', () => { const v = Number($(id).value); if (v >= 20 && v <= 1000) { PL.custom[k] = v; plateStore(); plateModel(); } }));
+const plateBox = new THREE.Box3(), plateTmp = new THREE.Box3();
+function plateFrame() {
+  const list = entries(), show = plateOn && list.length > 0 && !(lineup && asm);
+  if (plateGrp.visible !== show) plateGrp.visible = show;
+  if ($('plateBar').hidden === show) $('plateBar').hidden = !show;
+  if (!show) return;
+  plateBox.makeEmpty();
+  for (const e of list) { const g = e.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox(); e.mesh.updateMatrixWorld(true); plateBox.union(plateTmp.copy(g.boundingBox).applyMatrix4(e.mesh.matrixWorld)); }
+  const S = plateSize(), k = [...plateBox.min.toArray(), ...plateBox.max.toArray(), ...S].map(x => x.toFixed(2)).join() + list.length;
+  if (k === plateLast) return;
+  plateLast = k;
+  const cx = (plateBox.min.x + plateBox.max.x) / 2, cz = (plateBox.min.z + plateBox.max.z) / 2;
+  plateGrp.position.set(cx, 0, cz); plateFill.scale.set(S[0], 1, S[1]); plateEdge.scale.set(S[0], S[2], S[1]); plateFill.position.y = 0.02;
+  let r;
+  const it = !lineup && list.length === 1 && list[0].it;
+  if (it && it.data) r = plateFit(plateHull(it), it.scale);
+  else { const a = plateBox.min, b = plateBox.max; r = plateFit([[a.x, a.y, a.z], [b.x, b.y, b.z], [a.x, a.y, b.z], [b.x, a.y, a.z], [a.x, b.y, a.z], [b.x, b.y, b.z]], 1); }
+  $('plateOut').className = 'pl-out ' + r.cls;
+  $('plateOut').textContent = (it ? 'Pièce ' : 'Ensemble ') + r.dims + ' mm : ' + r.txt + '.';
+  const c = r.over ? (r.cls === 'err' ? '#FF3B30' : '#FF9500') : '#0A84FF';
+  plateFill.material.color.set(c); plateEdge.material.color.set(c);
+}
+plateModel();
+if (PL.on) setPlate(true, false);
 
 // ---------- Sculpture ----------
 // Le pinceau déforme une copie du maillage affiché ; à la fin de chaque trait, les triangles étirés sont recoupés.
@@ -6037,6 +6618,7 @@ function updateHint() {
   if (realSize) parts.push(calibrated ? '<span class="badge"><i></i>Taille réelle</span>' : '<span class="badge warn"><i></i>Taille réelle, écran non calibré</span>');
   const viewHelp = 'Clic molette maintenu pour tourner autour de la figurine, clic droit (ou Maj + clic molette) pour la déplacer' + (realSize ? '' : ', molette pour zoomer') + '.';
   if (sculpt) parts.push('<span class="badge accent"><i></i>Sculpture</span><span>Clic gauche pour sculpter, Maj + clic gauche pour l\'effet inverse, [ et ] pour la taille. ' + viewHelp + ' Ctrl+Z pour annuler un trait.</span>');
+  else if (cutMode && loopMode()) parts.push('<span class="badge accent"><i></i>Contour</span><span>' + (CUT.lpAuto ? 'Cliquez là où couper (le poignet, la base de l\'aile) : la ligne en fait le tour toute seule.' : 'Cliquez des points autour de la partie, en tournant la figurine, puis recliquez sur le premier point (vert) pour fermer.') + ' Glissez un point pour l\'ajuster, cliquez sur la ligne pour en ajouter un, Suppr pour l\'enlever, Ctrl+Z pour annuler.</span>');
   else if (cutMode && partMode()) parts.push('<span class="badge accent"><i></i>Ciseaux</span><span>Tracez un trait au clic gauche à travers la partie à détacher, en dépassant de chaque côté (Maj pour l\'aligner). Tournez la figurine au clic molette pour bien voir l\'endroit. Face grise : couper aussi là. Tenon : clic pour l\'enlever. Échap pour annuler.</span>');
   else if (cutMode) parts.push('<span class="badge accent"><i></i>Découpe</span><span>Faites glisser la flèche pour déplacer la coupe. Cliquez sur la face de coupe pour ajouter un tenon, sur un tenon pour l\'enlever. Échap pour annuler.</span>');
   else if (lineup && asm) parts.push('<span class="badge accent"><i></i>Assemblage</span><span>Cliquez une pièce, puis faites-la glisser avec les flèches ou tournez-la. « Écarter » sépare les pièces. « Fusionner » les réunit en un seul fichier, pour les imprimer d\'un bloc.</span>');
@@ -6600,6 +7182,7 @@ function step(delta) {
 document.addEventListener('keydown', (e) => {
   if (!calib.hidden) { if (e.key === 'Escape') closeCalib(); return; }
   if (!bexp.hidden) { if (e.key === 'Escape' && !bexpRun) closeBexp(); return; }
+  if (cutMode && loopMode() && loopKey(e)) return;
   if (cutMode && e.key === 'Escape' && !e.target.closest?.('input')) { endCut(); return; }
   if (view === 'library' && e.key === 'Escape') {
     if (lib.expanded) collapseAlbum(); else if (lib.sel.size) { lib.sel.clear(); refreshSelection(); } else goUp();
@@ -6630,6 +7213,7 @@ document.addEventListener('keydown', (e) => {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || e.altKey || e.ctrlKey || e.metaKey || recording) return;
   if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); step(1); }
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
+  else if ((e.key === 'p' || e.key === 'P') && !e.shiftKey && !painting && !sculpt) { e.preventDefault(); setPlate(!plateOn); }
   else if ((e.key === 'r' || e.key === 'R') && !e.shiftKey && !painting && !sculpt) { e.preventDefault(); setRelief(reliefU.value < 0.5, true); }
 });
 
@@ -7430,9 +8014,12 @@ initLibrary().then((linked) => { if (linked && !items.length) setView('library')
 // changement n'aurait pas réveillé le rendu, puis plus rien jusqu'à la prochaine action.
 function wake(ms = 1500) {
   awakeUntil = Math.max(awakeUntil, performance.now() + ms);
-  if (!looping && !document.hidden) { looping = true; renderer.setAnimationLoop(loop); }
+  if (!looping && !document.hidden) { looping = true; loopId = requestAnimationFrame(loopTick); }
 }
-function sleepLoop() { if (looping) { looping = false; renderer.setAnimationLoop(null); } }
+// boucle à nous : arrêtée depuis sa propre image, celle de three.js (setAnimationLoop) continue à tourner à vide
+let loopId = 0;
+function loopTick() { loop(); if (looping) loopId = requestAnimationFrame(loopTick); }
+function sleepLoop() { if (looping) { looping = false; cancelAnimationFrame(loopId); } }
 for (const ev of ['pointermove', 'wheel', 'keydown', 'keyup', 'input', 'change', 'click', 'drop', 'resize', 'focus'])
   window.addEventListener(ev, () => wake(), { capture: true, passive: true });
 window.addEventListener('pointerdown', () => { pointersDown++; wake(); }, { capture: true, passive: true });
@@ -7451,6 +8038,7 @@ function drawScene() {
   paintFrame();
   sculptFrame();
   cutFrame();
+  plateFrame();
   refreshShadows();
   renderer.render(scene, camera);
   if (lineup) positionLabels();
