@@ -460,6 +460,13 @@ h3.sub{margin:18px 0 8px;font-size:11.5px;font-weight:650;color:var(--ink-2);let
 #loopTools>*{margin:0}
 .lp-parts{list-style:none;padding:0;display:grid;gap:4px;font-size:12.5px;color:var(--ink-2)}
 .lp-parts:empty{display:none}
+.pt-list{list-style:none;margin:8px 0;padding:0;display:grid;gap:2px;font-size:12.5px;color:var(--ink-2)}
+.pt-list:empty{display:none}
+.pt-list label{display:grid;grid-template-columns:auto 12px minmax(0,1fr);gap:8px;align-items:center;min-height:28px;cursor:pointer;font-variant-numeric:tabular-nums}
+.pt-list input{margin:0;accent-color:var(--danger)}
+.pt-list i{width:11px;height:11px;border-radius:4px;border:1px solid var(--ink-3)}
+.pt-list .more{padding:4px 0}
+#partsTools .row-btns:has(>[hidden]:only-child){display:none}
 .lp-parts li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:8px;align-items:baseline;font-variant-numeric:tabular-nums}
 .lp-parts i{width:11px;height:11px;border-radius:4px;align-self:center;border:1px solid var(--ink-3)}
 .lp-parts .ok{color:var(--ok)}
@@ -1071,6 +1078,19 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
       <p class="foot help" id="sculptNote">Creusez un logement pour qu'une pièce s'emboîte, ajoutez de la matière, lissez une bosse ou aplatissez une surface, au pinceau. Là où la surface s'étire, les triangles se resserrent tout seuls. La figurine sculptée s'ajoute à la liste comme un nouveau fichier, prête à exporter ou à découper ; l'original ne change pas.</p>
   </div></div>
 </section>
+<section class="card" id="card-parts" data-card="parts">
+  <div class="card-h"><button class="card-t" type="button" aria-expanded="true" aria-controls="cb-parts"><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg><span>Parties séparées</span><span class="badge-s" id="cs-parts"></span></button><button class="card-i" type="button" aria-pressed="false" aria-label="Aide : Parties séparées" title="Aide"><svg aria-hidden="true"><use href="#i-info"/></svg></button></div>
+  <div class="card-b" id="cb-parts"><div class="card-in">
+      <div class="row-btns"><button class="btn" id="partsBtn" type="button" aria-pressed="false" disabled>Enlever une partie</button></div>
+      <div id="partsTools" hidden>
+        <p class="split-state" id="partsState" role="status"></p>
+        <ul class="pt-list" id="partsList"></ul>
+        <div class="row-btns"><button class="btn plain" id="partsTiny" type="button" hidden></button></div>
+        <div class="row-btns"><button class="btn primary" id="partsDel" type="button" disabled>Supprimer</button><button class="btn" id="partsOut" type="button" disabled title="Enregistre les parties choisies dans leur propre fichier">Mettre à part</button><button class="btn plain" id="partsCancel" type="button">Fermer</button></div>
+      </div>
+      <p class="foot help">Pour enlever un morceau qui ne touche pas le reste de la figurine : une queue en trop, un débris. Chaque partie séparée prend une couleur ; cliquez sur celle à enlever, puis « Supprimer ». La figurine nettoyée s'ajoute à la liste, l'original ne change pas. « Mettre à part » enregistre les parties choisies dans leur propre fichier.</p>
+  </div></div>
+</section>
 <section class="card" id="card-split" data-card="split">
   <div class="card-h"><button class="card-t" type="button" aria-expanded="true" aria-controls="cb-split"><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg><span>Découper en pièces</span><span class="badge-s" id="cs-split"></span></button><button class="card-i" type="button" aria-pressed="false" aria-label="Aide : Découper en pièces" title="Aide"><svg aria-hidden="true"><use href="#i-info"/></svg></button></div>
   <div class="card-b" id="cb-split"><div class="card-in">
@@ -1398,6 +1418,7 @@ import { OrbitControls } from './lib/OrbitControls.js';
 import { TransformControls } from './lib/TransformControls.js';
 import { section, autoConnectors, connectorIsland, extent, islandAt, localPieces, completePicks, toFileCoords } from './cut.js';
 import { Sculptor } from './sculpt.js';
+import { keepParts, triangleAt } from './parts.js';
 import { PRESETS, presetFor, supportParams, poseMatrix } from './supports.js';
 
 const MAX_FILES = 60;
@@ -2031,6 +2052,7 @@ function setPainting(on) {
   if (on && (!e || !e.it.data || e.it.editing)) return;
   if (on && sculpt) { toast('Terminez d\'abord la sculpture : <strong>Garder la figurine sculptée</strong> ou <strong>Tout annuler</strong>.'); return; }
   if (on && supTool) setSupTool(null);
+  if (on) endParts();
   painting = on;
   $('paintBtn').setAttribute('aria-pressed', String(on));
   $('paintTools').hidden = !on;
@@ -2049,7 +2071,7 @@ $('paintBtn').addEventListener('click', () => setPainting(!painting));
 function updatePaintUI() {
   const e = paintEntry(), it = e && e.it;
   $('paintBtn').disabled = !it || !it.data || lineup;
-  $('splitBtn').disabled = !it || !it.data || lineup || !!it.editing;
+  $('splitBtn').disabled = $('partsBtn').disabled = !it || !it.data || lineup || !!it.editing;
   $('paintUndo').disabled = !it || !it.paintUndo || !it.paintUndo.length;
   updateSculptUI();
 }
@@ -2905,6 +2927,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;   // un clic, pas un glisser
   if (gizmo.dragging || gizmo.axis) return;                              // les flèches d'une tige
   if (cutGizmo.dragging || cutGizmo.axis || asmGizmo.dragging || asmGizmo.axis) return;
+  if (partsMode) { partsClick(e.clientX, e.clientY); return; }
   if (cutMode) { cutClick(e.clientX, e.clientY); return; }
   if (lineup && asm && !measuring) { asmPick(e.clientX, e.clientY); return; }
   if (placing === 'face') { faceFromClick(e.clientX, e.clientY); return; }
@@ -4065,7 +4088,7 @@ function supToPrint(res, p) {
 }
 // Les supports affichés correspondent-ils encore au modèle ?
 const supFresh = (it) => !!(it && it.sup && it.sup.res && it.sup.res.data === it.data && it.sup.res.s === it.scale);
-const supActive = () => !!(single && !lineup && !painting && !sculpt && !cutMode && !supHold && single.it.sup && single.it.sup.show && (single.it.sup.res || single.it.sup.preview) && single.previewCut == null);
+const supActive = () => !!(single && !lineup && !painting && !sculpt && !cutMode && !partsMode && !supHold && single.it.sup && single.it.sup.show && (single.it.sup.res || single.it.sup.preview) && single.previewCut == null);
 
 function supWorkerFor(it, src) {
   if (supWk && supWk.it === it && supWk.data === it.data && supWk.apart === src.apart) return supWk;
@@ -4367,6 +4390,7 @@ renderer.domElement.addEventListener('pointercancel', supEndStroke);
 
 function setSupTool(t) {
   if (t && (painting || sculpt || cutMode)) { toast('Terminez d\'abord la peinture, la sculpture ou la découpe.'); t = null; }
+  if (t) endParts();
   supTool = t;
   if (t) { setMeasuring(false); setPlacing(null); if (rodSel) { const it = rodSel.it; rodSel = null; refreshRods(it); } gizmo.detach(); }
   else { brushRing.visible = false; supStroke = null; attachGizmo(); }
@@ -5192,6 +5216,7 @@ function startCut() {
   if (sculpt) { toast('Terminez d\'abord la sculpture : <strong>Garder la figurine sculptée</strong> ou <strong>Tout annuler</strong>.'); return; }
   if (painting) setPainting(false);
   if (supTool) setSupTool(null);
+  endParts();
   if (measuring) setMeasuring(false);
   if (sunOn) setSun(false);
   if (placing) setPlacing(null);
@@ -6213,6 +6238,126 @@ function loopDone(m, lp, r) {
   toast(msg.join(' '));
 }
 
+// ---------- Parties séparées ----------
+// Choisir au clic les morceaux qui ne touchent pas le reste, pour les supprimer ou les mettre dans un fichier à part.
+// Le résultat est un nouveau fichier : l'original ne change pas.
+let partsMode = null;        // { it, g, grp, lab, parts, sel, meshes, w }
+const PT_SHOW = 12;          // au-delà, les plus petits morceaux sont regroupés
+const ptRed = new THREE.MeshStandardMaterial({ color: '#FF453A', roughness: 0.5, metalness: 0, clippingPlanes: [floorPlane], transparent: true, opacity: 0.55 });
+const ptPl = (n) => pl(n, 'morceau', 'morceaux');
+function startParts() {
+  const it = shownItem();
+  if (!it || !it.data || lineup || !single || single.it !== it || it.editing || partsMode) return;
+  if (sculpt) { toast('Terminez d\'abord la sculpture : <strong>Garder la figurine sculptée</strong> ou <strong>Tout annuler</strong>.'); return; }
+  if (painting) setPainting(false);
+  if (supTool) setSupTool(null);
+  if (cutMode) endCut();
+  if (measuring) setMeasuring(false);
+  if (placing) setPlacing(null);
+  if (rodSel) { rodSel = null; gizmo.detach(); renderRods(); }
+  const p = partsMode = { it, g: single.mesh.geometry, grp: new THREE.Group(), lab: null, parts: [], sel: new Set(), meshes: [], w: new Worker('./parts.js', { type: 'module' }) };
+  scene.add(p.grp);
+  p.w.onmessage = (ev) => { if (partsMode !== p) return; p.w.terminate(); p.lab = ev.data.lab; p.parts = ev.data.parts; partsBuild(p); renderParts(); wake(); };
+  p.w.onerror = (ev) => { ev.preventDefault(); if (partsMode === p) { endParts(); toast('<strong>Recherche impossible :</strong> pas assez de mémoire pour ce modèle.'); } };
+  p.w.postMessage({ pos: it.data.pos, idx: it.data.idx });
+  $('partsTools').hidden = false; $('partsBtn').setAttribute('aria-pressed', 'true');
+  renderParts(); updateHint();
+}
+function partsDrop(p) { for (const o of p.meshes) { p.grp.remove(o); o.geometry.deleteAttribute('position'); o.geometry.deleteAttribute('normal'); o.geometry.dispose(); } p.meshes = []; }
+function endParts() {
+  const p = partsMode;
+  if (!p) return;
+  partsMode = null;
+  p.w.terminate(); partsDrop(p); scene.remove(p.grp);
+  if (single && single.it === p.it) single.mesh.visible = true;
+  $('partsTools').hidden = true; $('partsBtn').setAttribute('aria-pressed', 'false');
+  renderer.shadowMap.needsUpdate = true;
+  updateHint(); wake();
+}
+const partsColor = (k) => k === 0 ? null : LP_COLORS[(k - 1) % LP_COLORS.length];
+// un maillage par grande partie, et deux pour tout le reste (choisi ou non)
+function partsBuild(p) {
+  partsDrop(p);
+  if (p.parts.length < 2) return;
+  cutMatR.color.copy(material.color);
+  const N = Math.min(p.parts.length, PT_SHOW), slot = new Uint8Array(p.lab.length);
+  for (let t = 0; t < slot.length; t++) { const k = p.lab[t]; slot[t] = k < N ? k : p.sel.has(k) ? N + 1 : N; }
+  for (let k = 0; k < N + (p.parts.length > N ? 2 : 0); k++) {
+    const red = k < N ? p.sel.has(k) : k === N + 1, o = new THREE.Mesh(subGeo(p.g, slot, k), red ? ptRed : k > 0 && k < N ? lpMats[(k - 1) % lpMats.length] : cutMatR);
+    o.castShadow = !red; o.receiveShadow = true; o.raycast = () => {}; o.userData.part = k; p.grp.add(o); p.meshes.push(o);
+  }
+  renderer.shadowMap.needsUpdate = true;
+}
+function partsToggle(list, on) {
+  const p = partsMode; if (!p || !p.lab) return;
+  let small = false;
+  for (const k of list) { const add = on === undefined ? !p.sel.has(k) : on; if (add) p.sel.add(k); else p.sel.delete(k); if (k >= PT_SHOW) small = true; }
+  if (small) partsBuild(p);
+  else for (const o of p.meshes) { const k = o.userData.part; if (k < Math.min(p.parts.length, PT_SHOW)) { const red = p.sel.has(k); o.material = red ? ptRed : k > 0 ? lpMats[(k - 1) % lpMats.length] : cutMatR; o.castShadow = !red; } }
+  renderer.shadowMap.needsUpdate = true;
+  renderParts(); wake();
+}
+function partsClick(cx, cy) {
+  const p = partsMode; if (!p || !p.lab || p.parts.length < 2) return;
+  const h = pick(cx, cy); if (!h) return;
+  const v = p.grp.worldToLocal(h.point.clone()), t = triangleAt(p.it.data.pos, p.it.data.idx, v.x, v.y, v.z);
+  if (t >= 0) partsToggle([p.lab[t]]);
+}
+function partsFrame() {
+  const p = partsMode;
+  if (!p) return;
+  if (!single || single.it !== p.it || single.mesh.geometry !== p.g) { endParts(); return; }
+  if (!p.meshes.length) return;
+  single.mesh.visible = false;
+  p.grp.position.copy(single.mesh.position); p.grp.quaternion.copy(single.mesh.quaternion); p.grp.scale.copy(single.mesh.scale);
+}
+function renderParts() {
+  const p = partsMode; if (!p) return;
+  const N = p.parts.length, n = p.sel.size, s = p.it.scale, tiny = p.parts.map((x, k) => k).filter(k => k > 0 && p.parts[k].diag * s < 3), ul = $('partsList');
+  $('partsState').textContent = !p.lab ? 'Recherche des parties séparées…'
+    : N < 2 ? 'Cette figurine est d\'un seul morceau : rien n\'est séparé. Pour enlever une partie attachée, détachez-la d\'abord avec « Découper en pièces », puis supprimez son fichier.'
+    : n ? ptPl(n) + (n > 1 ? ' choisis' : ' choisi') + ', en rouge.' : N + ' parties séparées. Cliquez sur celle à enlever, dans la vue ou dans la liste.';
+  ul.textContent = '';
+  if (N > 1) for (let k = 0; k < Math.min(N, PT_SHOW); k++) {
+    const x = p.parts[k], b = x.box, li = document.createElement('li'), l = document.createElement('label'), c = document.createElement('input'), i = document.createElement('i'), t = document.createElement('span');
+    c.type = 'checkbox'; c.checked = p.sel.has(k); c.addEventListener('change', () => partsToggle([k], c.checked));
+    i.style.background = p.sel.has(k) ? '#FF453A' : partsColor(k) || '#' + cutMatR.color.getHexString();
+    t.textContent = (k ? 'Partie ' + (k + 1) : 'La plus grande') + ' : ' + fmt((b[3] - b[0]) * s) + ' × ' + fmt((b[5] - b[2]) * s) + ' × ' + fmt((b[4] - b[1]) * s) + ' mm';
+    l.append(c, i, t); li.append(l); ul.append(li);
+  }
+  if (N > PT_SHOW) { const li = document.createElement('li'); li.className = 'more'; li.textContent = 'et ' + ptPl(N - PT_SHOW) + ' plus petits, à choisir dans la vue'; ul.append(li); }
+  $('partsTiny').hidden = tiny.length < 2;
+  $('partsTiny').textContent = 'Choisir les ' + tiny.length + ' débris de moins de 3 mm';
+  $('partsDel').disabled = $('partsOut').disabled = !p.lab || !n || n === N || p.saving;
+  $('partsDel').textContent = p.saving ? 'Préparation du fichier…' : 'Supprimer';
+}
+function partsSave(out) {
+  const p = partsMode; if (!p || !p.lab || !p.sel.size || p.sel.size === p.parts.length || p.saving) return;
+  const it = p.it, want = new Uint8Array(p.parts.length); for (let k = 0; k < want.length; k++) want[k] = p.sel.has(k) === out ? 1 : 0;
+  const m = keepParts(it.data.pos, it.data.idx, it.data.col, p.lab, want), n = p.sel.size;
+  const off = it.orig && it.offset ? it.offset : [0, 0, 0], home = it.home || [0, 0, 0], fp = toFileCoords(m.pos, [home[0] + off[0], home[1] + off[1], home[2] + off[2]], it.scale);
+  const tag = out ? ' – à part' : ' – nettoyé', root = baseName(it.name).replace(/ – (nettoyé|à part)( \d+)?$/, ''), taken = new Set(items.map(x => baseName(x.name)));
+  let name = root + tag, k = 2; while (taken.has(name)) name = root + tag + ' ' + k++;
+  p.saving = true; renderParts();
+  const w = new Worker('./parser.js', { type: 'module' });
+  const done = (r) => {
+    w.terminate();
+    if (partsMode === p) { p.saving = false; renderParts(); }
+    if (!r || r.type !== 'exported') { toast('<strong>Enregistrement impossible.</strong> ' + esc((r && r.message) || 'Le calcul a échoué.')); return; }
+    if (partsMode === p && !out) endParts();
+    addFiles([new File([r.zip], name + '.3mf', { type: 'model/3mf', lastModified: Date.now() })]);
+    toast(out ? '<strong>« ' + esc(name) + ' » ajouté à la liste.</strong> La figurine de départ n\'a pas changé.' : '<strong>' + ptPl(n) + (n > 1 ? ' supprimés' : ' supprimé') + '.</strong> La figurine sans ' + (n > 1 ? 'eux' : 'lui') + ' est dans la liste : « ' + esc(name) + ' ». Exportez-la pour la garder ; l\'original n\'a pas changé.');
+  };
+  w.onmessage = (ev) => done(ev.data);
+  w.onerror = (ev) => { ev.preventDefault(); done(null); };
+  w.postMessage({ op: 'export3mf', parts: [{ pos: fp, idx: m.idx, col: m.col }], scale: 1, title: name }, [fp.buffer, m.idx.buffer, ...(m.col ? [m.col.buffer] : [])]);
+}
+$('partsBtn').addEventListener('click', () => (partsMode ? endParts() : startParts()));
+$('partsCancel').addEventListener('click', endParts);
+$('partsDel').addEventListener('click', () => partsSave(false));
+$('partsOut').addEventListener('click', () => partsSave(true));
+$('partsTiny').addEventListener('click', () => { const p = partsMode; if (p) partsToggle(p.parts.map((x, k) => k).filter(k => k > 0 && p.parts[k].diag * p.it.scale < 3), true); });
+
 // ---------- Plateau de l'imprimante ----------
 // Le volume d'impression autour de la figurine, et la réponse à « est-ce que ça tient ? » : telle quelle, tournée ou inclinée.
 const PLATE_KEY = 'atelier3d.plate', PLATES = { s16k: { name: 'Saturn 4 Ultra 16K', s: [211.68, 118.37, 220] }, custom: { name: 'Autre imprimante…', s: null } };
@@ -6345,6 +6490,7 @@ function startSculpt() {
   if (painting) setPainting(false);
   if (supTool) setSupTool(null);
   if (cutMode) endCut();
+  endParts();
   if (measuring) setMeasuring(false);
   if (sunOn) setSun(false);
   if (placing) setPlacing(null);
@@ -6844,6 +6990,7 @@ function updateHint() {
   if (realSize) parts.push(calibrated ? '<span class="badge"><i></i>Taille réelle</span>' : '<span class="badge warn"><i></i>Taille réelle, écran non calibré</span>');
   const viewHelp = 'Clic molette maintenu pour tourner autour de la figurine, clic droit (ou Maj + clic molette) pour la déplacer' + (realSize ? '' : ', molette pour zoomer') + '.';
   if (sculpt) parts.push('<span class="badge accent"><i></i>Sculpture</span><span>Clic gauche pour sculpter, Maj + clic gauche pour l\'effet inverse, [ et ] pour la taille. ' + viewHelp + ' Ctrl+Z pour annuler un trait.</span>');
+  else if (partsMode) parts.push('<span class="badge accent"><i></i>Parties séparées</span><span>Cliquez sur la partie à enlever : elle passe en rouge. Suppr pour la supprimer, Échap pour fermer.</span>');
   else if (cutMode && loopMode()) parts.push('<span class="badge accent"><i></i>Contour</span><span>' + (CUT.lpAuto ? 'Cliquez là où couper (le poignet, la base de l\'aile) : la ligne en fait le tour toute seule.' : 'Cliquez des points autour de la partie, en tournant la figurine, puis recliquez sur le premier point (vert) pour fermer.') + ' Glissez un point pour l\'ajuster, cliquez sur la ligne pour en ajouter un, Suppr pour l\'enlever, Ctrl+Z pour annuler.</span>');
   else if (cutMode && partMode()) parts.push('<span class="badge accent"><i></i>Ciseaux</span><span>Tracez un trait au clic gauche à travers la partie à détacher, en dépassant de chaque côté (Maj pour l\'aligner). Tournez la figurine au clic molette pour bien voir l\'endroit. Face grise : couper aussi là. Tenon : clic pour l\'enlever. Échap pour annuler.</span>');
   else if (cutMode) parts.push('<span class="badge accent"><i></i>Découpe</span><span>Faites glisser la flèche pour déplacer la coupe. Cliquez sur la face de coupe pour ajouter un tenon, sur un tenon pour l\'enlever. Échap pour annuler.</span>');
@@ -7093,6 +7240,7 @@ function setTitle(name) {
 }
 
 function disposeSingle() {
+  endParts();
   if (cutMode) endCut();
   if (sculpt) endSculpt(true);
   supDispose();
@@ -7410,6 +7558,10 @@ function step(delta) {
 document.addEventListener('keydown', (e) => {
   if (!calib.hidden) { if (e.key === 'Escape') closeCalib(); return; }
   if (!bexp.hidden) { if (e.key === 'Escape' && !bexpRun) closeBexp(); return; }
+  if (partsMode && !e.target.closest?.('input:not([type=checkbox]),textarea,select')) {
+    if (e.key === 'Escape') { endParts(); return; }
+    if (e.key === 'Delete' && partsMode.sel.size) { e.preventDefault(); partsSave(false); return; }
+  }
   if (cutMode && loopMode() && loopKey(e)) return;
   if (cutMode && e.key === 'Escape' && !e.target.closest?.('input')) { endCut(); return; }
   if (view === 'library' && e.key === 'Escape') {
@@ -8267,6 +8419,7 @@ function drawScene() {
   paintFrame();
   sculptFrame();
   cutFrame();
+  partsFrame();
   plateFrame();
   refreshShadows();
   renderer.render(scene, camera);
@@ -8499,7 +8652,7 @@ function revealCard(paneName, cardId) {
   requestAnimationFrame(() => c.scrollIntoView({ block: 'nearest', behavior: smooth() }));
   c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
 }
-const TOOL_CARDS = { paintTools: ['peinture', 'paint'], sculptTools: ['modelage', 'sculpt'], splitTools: ['modelage', 'split'], rodEdit: ['impression', 'rods'] };
+const TOOL_CARDS = { paintTools: ['peinture', 'paint'], sculptTools: ['modelage', 'sculpt'], splitTools: ['modelage', 'split'], partsTools: ['modelage', 'parts'], rodEdit: ['impression', 'rods'] };
 const toolObs = new MutationObserver((recs) => {
   for (const r of recs) if (!r.target.hidden && TOOL_CARDS[r.target.id]) revealCard(...TOOL_CARDS[r.target.id]);
 });
@@ -8524,7 +8677,7 @@ function syncHeader() {
   if (!it) {
     name.textContent = 'Aucun modèle'; name.removeAttribute('title'); meta.textContent = ''; th.textContent = '';
     setTabDot('apercu', null);
-    for (const id of ['dims', 'check', 'scale']) $('cs-' + id).textContent = '';
+    for (const id of ['dims', 'check', 'scale', 'parts']) $('cs-' + id).textContent = '';
     headerKey = key;
     return;
   }
@@ -8538,6 +8691,7 @@ function syncHeader() {
   const lvl = checkLevel(it.check);
   setTabDot('apercu', lvl);
   $('cs-check').textContent = !lvl ? '' : lvl === 'ok' ? 'Sans défaut' : lvl === 'bad' ? 'Trous' : 'À vérifier';
+  { const c = it.check, n = c && !c.skipped ? c.parts + c.fragments : 0; $('cs-parts').textContent = n > 1 ? n + ' parties' : ''; }
   $('cs-dims').textContent = it.stats ? fmt(it.stats.h * it.scale) + ' mm de haut' : '';
   $('cs-scale').textContent = it.stats ? fmt(it.scale * 100, Math.abs(it.scale * 100 - Math.round(it.scale * 100)) > 0.05 ? 1 : 0) + ' %' : '';
 }
