@@ -1412,6 +1412,23 @@ body:has(#selBar:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
   </div>
 </div>
 
+<script>
+// Si l'application n'arrive pas à démarrer, le dire et proposer de remettre les réglages d'affichage (jamais les tailles ni les couleurs enregistrées)
+window.addEventListener('load', function () {
+  setTimeout(function () {
+    if (window.__atelierOk) return;
+    var d = document.createElement('div'), p = document.createElement('p'), b = document.createElement('button');
+    d.setAttribute('role', 'alert');
+    d.style.cssText = 'position:fixed;inset:auto 16px 16px 16px;margin:auto;max-width:460px;z-index:9999;padding:16px 18px;border-radius:16px;background:#fff;color:#1c1c1e;font:14px/1.45 system-ui,sans-serif;box-shadow:0 8px 40px rgba(0,0,0,.3)';
+    p.style.margin = '0 0 12px';
+    p.textContent = 'Atelier 3D n\'a pas réussi à démarrer. Remettre les réglages d\'affichage de départ peut suffire ; vos tailles et vos fichiers ne changent pas.';
+    b.textContent = 'Remettre les réglages et redémarrer';
+    b.style.cssText = 'border:0;border-radius:10px;padding:9px 14px;background:#0A84FF;color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer';
+    b.onclick = function () { try { ['plate', 'cut', 'fit', 'ui', 'light', 'relief', 'sculpt', 'mesure', 'sup', 'bexp'].forEach(function (k) { localStorage.removeItem('atelier3d.' + k); }); } catch (e) {} location.reload(); };
+    d.append(p, b); document.body.append(d);
+  }, 4000);
+});
+</script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from './lib/OrbitControls.js';
@@ -1539,7 +1556,7 @@ try {
 } catch (e) { /* stockage indisponible */ }
 
 // ---------- Studio ----------
-let awakeUntil = 0, lastDraw = 0, pointersDown = 0, looping = false;   // rendu à la demande : voir wake(), en bas
+let awakeUntil = 0, lastDraw = 0, pointersDown = 0, looping = false, loopId = 0;   // rendu à la demande : voir wake(), en bas
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -6452,7 +6469,6 @@ function plateFrame() {
   plateFill.material.color.set(c); plateEdge.material.color.set(c);
 }
 plateModel();
-if (PL.on) setPlate(true, false);
 
 // ---------- Sculpture ----------
 // Le pinceau déforme une copie du maillage affiché ; à la fin de chaque trait, les triangles étirés sont recoupés.
@@ -8397,7 +8413,6 @@ function wake(ms = 1500) {
   if (!looping && !document.hidden) { looping = true; loopId = requestAnimationFrame(loopTick); }
 }
 // boucle à nous : arrêtée depuis sa propre image, celle de three.js (setAnimationLoop) continue à tourner à vide
-let loopId = 0;
 function loopTick() { loop(); if (looping) loopId = requestAnimationFrame(loopTick); }
 function sleepLoop() { if (looping) { looping = false; cancelAnimationFrame(loopId); } }
 for (const ev of ['pointermove', 'wheel', 'keydown', 'keyup', 'input', 'change', 'click', 'drop', 'resize', 'focus'])
@@ -8792,6 +8807,9 @@ setSideMin(ui.side); setInspMin(ui.insp); setTreeMin(ui.tree);
 showTab(ui.tab, true);
 syncHeader();
 
+// Réglages qui réveillent le rendu : appliqués une fois que tout est en place
+try { if (PL.on) setPlate(true, false); } catch (e) { console.error(e); }
+window.__atelierOk = true;
 </script>
 </body>
 </html>
